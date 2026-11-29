@@ -108,12 +108,12 @@ public class CommandLine {
 
     private void printHelp() {
         out.printf("""
-                -sources <source[,source...]> -format json|csv -mode overwrite|append
-                    [-file path] [-config source.parameter=value ...] run
-                [-format json|csv] [-file path] [-source "stored source name"] read
-                help
-                
-                Available sources: %s
-                %n""", String.join(", ", sourceNames));
+            -sources <source[,source...]> -format %1$s -mode overwrite|append
+                [-file path] [-config source.parameter=value ...] run
+            [-format %1$s] [-file path] [-source "stored source name"] read
+            help
+
+            Available sources: %2$s
+            %n""", String.join("|", parser.formatNames()), String.join(", ", sourceNames));
     }
 }

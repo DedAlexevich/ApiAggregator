@@ -7,6 +7,16 @@ import java.util.*;
 
 public class CommandParser {
 
+    private final List<String> formatNames;
+
+    public CommandParser(Set<String> formatNames) {
+        this.formatNames = formatNames.stream().sorted().toList();
+    }
+
+    public List<String> formatNames() {
+        return formatNames;
+    }
+
     public Command parse(String[] args) {
         if (args.length == 0) {
             return new Command("help", List.of(), "json", WriteMode.OVERWRITE,
@@ -65,9 +75,12 @@ public class CommandParser {
             }
         }
         String format = options.getOrDefault("-format", "json").toLowerCase();
-        if (!Set.of("json", "csv").contains(format)) {
-            throw new IllegalArgumentException("Format must be json or csv");
+
+        if (!formatNames.contains(format)) {
+            throw new IllegalArgumentException("Unknown format: " + format + ". Available formats: "
+                    + String.join(", ", formatNames));
         }
+
         WriteMode mode = switch (options.getOrDefault("-mode", "overwrite").toLowerCase()) {
             case "overwrite", "create" -> WriteMode.OVERWRITE;
             case "append" -> WriteMode.APPEND;

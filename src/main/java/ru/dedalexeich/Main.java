@@ -68,7 +68,9 @@ public class Main {
         aggregator.configure("auto", Map.of("vehicle.make", "Toyota", "limit", "5"));
         aggregator.configure("exchange", Map.of("symbols", "USD,GBP,JPY"));
 
-        return new CommandLine(aggregator, aggregator, aggregator, new CommandParser(), sources.keySet(), System.out);
+        return new CommandLine(aggregator, aggregator, aggregator, new CommandParser(storages.keySet()), sources.keySet(),
+                System.out
+        );
     }
 
     private static String readKey(String name) {
