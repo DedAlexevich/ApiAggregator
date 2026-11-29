@@ -14,7 +14,7 @@ java -version
 ./gradlew run --args='help'
 ```
 
-Для первого запроса можно использовать Open-Meteo Marine без ключа:
+Первый пример запрашивает морской прогноз на один день с настройками по умолчанию и сохраняет его в `data.json`. Для Open-Meteo Marine ключ не требуется.
 
 ```bash
 ./gradlew run --args='-sources meteo -format json -mode overwrite run'
@@ -46,24 +46,25 @@ EXCHANGE_RATES_API_KEY=your_exchange_rates_key
 
 ### Query-параметры источников
 
-При запуске передайте параметры через `-config источник.параметр=значение`. Префикс до первой точки выбирает источник. Например, из `auto.vehicle.make=Toyota` приложение формирует query-параметр `vehicle.make=Toyota`. Имена и значения кодируются для URL автоматически.
+При запуске без `-config` приложение использует значения из таблицы. Чтобы изменить отдельное значение на один запуск, укажите `-config источник.параметр=значение`. Остальные параметры сохраняют значения по умолчанию. Префикс до первой точки выбирает источник. Например, из `auto.vehicle.make=Toyota` приложение формирует query-параметр `vehicle.make=Toyota`. Имена и значения кодируются для URL автоматически.
 
-| Источник | Query-параметр | Что задаёт | Пример значения |
+| Источник | Query-параметр | Что задаёт | По умолчанию |
 | --- | --- | --- | --- |
 | `meteo` | `latitude` | Широта точки прогноза в десятичных градусах | `43.3` |
 | `meteo` | `longitude` | Долгота точки прогноза в десятичных градусах | `5.4` |
-| `meteo` | `hourly` | Почасовые показатели через запятую. Адаптер извлекает высоту волн (`wave_height`), период (`wave_period`), направление (`wave_direction`) и температуру поверхности моря (`sea_surface_temperature`) | `wave_height,wave_period` |
-| `meteo` | `forecast_days` | Число дней прогноза | `2` |
+| `meteo` | `hourly` | Почасовые показатели через запятую. Адаптер извлекает высоту волн (`wave_height`), период (`wave_period`), направление (`wave_direction`) и температуру поверхности моря (`sea_surface_temperature`) | `wave_height,wave_period,wave_direction,sea_surface_temperature` |
+| `meteo` | `forecast_days` | Число дней прогноза | `1` |
 | `auto` | `vehicle.make` | Марка автомобиля для поиска объявлений | `Toyota` |
 | `auto` | `limit` | Максимальное число объявлений в ответе | `5` |
 | `exchange` | `symbols` | Коды валют, для которых нужны курсы, через запятую | `USD,GBP,JPY` |
 
-Примеры аргументов приложения для IntelliJ IDEA:
+Примеры для поля **Program arguments** в IntelliJ IDEA (по одной строке на запуск). Первая команда использует все настройки по умолчанию. Вторая меняет только длительность прогноза, третья — количество объявлений Toyota, четвёртая — список валют.
 
 ```text
--sources meteo -format json -mode overwrite -config meteo.latitude=43.3 meteo.longitude=5.4 meteo.hourly=wave_height,wave_period meteo.forecast_days=2 run
--sources auto -format json -mode overwrite -config auto.vehicle.make=Toyota auto.limit=5 run
--sources exchange -format json -mode overwrite -config exchange.symbols=USD,GBP,JPY run
+-sources meteo -format json -mode overwrite run
+-sources meteo -format json -mode overwrite -config meteo.forecast_days=2 run
+-sources auto -format json -mode overwrite -config auto.limit=3 run
+-sources exchange -format json -mode overwrite -config exchange.symbols=USD,GBP run
 ```
 
 Таблица описывает параметры, используемые в проекте. Через `-config` можно передать и другие query-параметры из документации соответствующего API. Для `meteo` выбирайте хотя бы один из четырёх перечисленных показателей `hourly`: адаптер ожидает его в почасовом прогнозе.
@@ -78,7 +79,7 @@ EXCHANGE_RATES_API_KEY=your_exchange_rates_key
 | `-format json` или `-format csv` | `run`, `read` | Формат записи или чтения. Обязателен для `run`; для `read` по умолчанию `json`. |
 | `-mode overwrite` или `-mode append` | `run` | `overwrite` создаёт файл или заменяет содержимое. `append` добавляет данные, сохраняя предыдущие записи. Параметр обязателен для `run`. |
 | `-file путь` | `run`, `read` | Путь к файлу. По умолчанию `data.json` или `data.csv` в зависимости от `-format`. |
-| `-config источник.параметр=значение ...` | `run` | Переопределяет указанные параметры API для текущего запуска. Параметры невыбранных источников вызывают ошибку. |
+| `-config источник.параметр=значение ...` | `run` | Необязательная опция. Переопределяет указанные параметры API для текущего запуска. Параметры невыбранных источников вызывают ошибку. |
 | `-source "имя в файле"` | `read` | Оставляет записи с указанным значением поля `source`. Без фильтра выводятся все записи. |
 
 ### Опрос и сохранение в JSON
@@ -144,4 +145,4 @@ JSON хранит массив записей `DataRecord`. При дозапи�
 | `storage` | Интерфейс `IDataStorage` и реализации для JSON и CSV. |
 | `utils` | Загрузка ключей из `.env`. |
 
-`Main` собирает зависимости и задаёт демонстрационные параметры. Новый источник реализует `IDataSource` и подключается в реестре `Main` без изменения логики опроса. Для JSON используется Jackson, для CSV — Apache Commons CSV, для логирования — SLF4J и Logback.
+`Main` собирает зависимости и задаёт параметры источников по умолчанию. Новый источник реализует `IDataSource` и подключается в реестре `Main` без изменения логики опроса. Для JSON используется Jackson, для CSV — Apache Commons CSV, для логирования — SLF4J и Logback.
