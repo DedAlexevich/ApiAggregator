@@ -43,12 +43,7 @@ public class AutoDevSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(
-                getName(),
-                Instant.now(),
-                Map.copyOf(parameters),
-                items
-        );
+        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {

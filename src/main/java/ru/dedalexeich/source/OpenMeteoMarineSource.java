@@ -38,12 +38,7 @@ public class OpenMeteoMarineSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(
-                getName(),
-                Instant.now(),
-                Map.copyOf(parameters),
-                items
-        );
+        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
@@ -71,6 +66,7 @@ public class OpenMeteoMarineSource implements IDataSource {
         if (!times.isArray()) {
             throw new IOException("Open-Meteo Marine response is missing the hourly.time array");
         }
+
         boolean any = false;
         for (String name : List.of("wave_height", "wave_period", "wave_direction", "sea_surface_temperature")) {
             JsonNode values = hourly.path(name);

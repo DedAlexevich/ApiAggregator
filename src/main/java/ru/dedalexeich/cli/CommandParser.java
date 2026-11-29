@@ -129,5 +129,6 @@ public class CommandParser {
     }
 
     public record Command(String action, List<String> sources, String format, WriteMode mode,
-                          Path file, String sourceFilter, Map<String, Map<String, String>> parameters) {}
+                          Path file, String sourceFilter, Map<String, Map<String, String>> parameters) {
+    }
 }

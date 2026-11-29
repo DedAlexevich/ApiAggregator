@@ -35,10 +35,9 @@ public class ApiHttpClient implements IHttpGetter {
         } catch (InterruptedException e) {
             log.warn("http.interrupted method=GET endpoint={} durationMs={}", endpoint, elapsedMs(started));
             throw e;
-        } catch (IOException | RuntimeException e) {
-            String type = e.getClass().getSimpleName();
-            log.warn("http.failed method=GET endpoint={} errorType={} durationMs={}", endpoint, type, elapsedMs(started));
-            throw new IOException("HTTP GET failed for " + endpoint + " (" + type + ")", e);
+        } catch (IOException e) {
+            log.warn("http.failed method=GET endpoint={} durationMs={}", endpoint, elapsedMs(started));
+            throw new IOException("HTTP GET failed for " + endpoint, e);
         }
 
         int status = response.statusCode();

@@ -43,12 +43,7 @@ public class ExchangeRatesSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(
-                getName(),
-                Instant.now(),
-                Map.copyOf(parameters),
-                items
-        );
+        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
@@ -76,8 +71,7 @@ public class ExchangeRatesSource implements IDataSource {
             throw new IOException("ExchangeRates API error, code: " + code);
         }
 
-        if (!root.path("base").isTextual()
-                || !root.path("date").isTextual()
+        if (!root.path("base").isTextual() || !root.path("date").isTextual()
                 || !root.path("rates").isObject()) {
             throw new IOException("Invalid ExchangeRates response structure");
         }
@@ -103,12 +97,8 @@ public class ExchangeRatesSource implements IDataSource {
             throw new IOException("ExchangeRates response contains a non-numeric rate");
         }
 
-        Map<String, String> attributes = Map.of(
-                "base", base,
-                "quote", quote,
-                "rate", rate.asText(),
-                "rateDate", date
-        );
+        Map<String, String> attributes = Map.of("base", base, "quote", quote, "rate", rate.asText(),
+                "rateDate", date);
 
         return new DataItem(base + "/" + quote, attributes);
     }

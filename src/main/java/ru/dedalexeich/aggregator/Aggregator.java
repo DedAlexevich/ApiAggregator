@@ -69,7 +69,7 @@ public class Aggregator implements IDataFetcher, IDataQuery, ISourceConfigurator
         if (!records.isEmpty()) {
             try {
                 storage.write(path, records, mode);
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException e) {
                 log.error("storage.write_failed format={} mode={} file={} reason={}",
                         format, mode, path.toString(), e.getMessage());
                 throw e;
@@ -93,7 +93,7 @@ public class Aggregator implements IDataFetcher, IDataQuery, ISourceConfigurator
             log.info("storage.read format={} file={} sourceFilter={} records={}",
                     format, path.toString(), source, records.size());
             return records;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException e) {
             log.error("storage.read_failed format={} file={} reason={}",
                     format, path.toString(), e.getMessage());
             throw e;
