@@ -18,17 +18,19 @@ public class CommandParser {
     }
 
     public Command parse(String[] args) {
+        Command defaultCommand = new Command("help", List.of(), "json", WriteMode.OVERWRITE,
+                Path.of("data.json"), null, Map.of());
         if (args.length == 0) {
-            return new Command("help", List.of(), "json", WriteMode.OVERWRITE,
-                    Path.of("data.json"), null, Map.of());
+            return defaultCommand;
         }
 
         String action = args[args.length - 1];
         if (!Set.of("run", "read", "help").contains(action)) {
             throw new IllegalArgumentException("The last argument must be run, read, or help");
         }
-        if (action.equals("help") && args.length != 1) {
-            throw new IllegalArgumentException("The help command does not accept options");
+
+        if (action.equals("help")) {
+            return defaultCommand;
         }
 
         Map<String, String> options = new HashMap<>();
@@ -82,7 +84,7 @@ public class CommandParser {
         }
 
         WriteMode mode = switch (options.getOrDefault("-mode", "overwrite").toLowerCase()) {
-            case "overwrite", "create" -> WriteMode.OVERWRITE;
+            case "overwrite" -> WriteMode.OVERWRITE;
             case "append" -> WriteMode.APPEND;
             default -> throw new IllegalArgumentException("Mode must be overwrite or append");
         };
@@ -127,6 +129,5 @@ public class CommandParser {
     }
 
     public record Command(String action, List<String> sources, String format, WriteMode mode,
-                          Path file, String sourceFilter, Map<String, Map<String, String>> parameters) {
-    }
+                          Path file, String sourceFilter, Map<String, Map<String, String>> parameters) {}
 }

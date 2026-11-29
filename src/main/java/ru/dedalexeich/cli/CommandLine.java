@@ -55,10 +55,9 @@ public class CommandLine {
                 default -> throw new IllegalArgumentException("Unknown command");
             };
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             out.println("Execution interrupted");
             log.warn("command.interrupted");
-            return 130;
+            return 3;
         } catch (IOException | RuntimeException e) {
             out.println("Error: " + e.getMessage());
             log.error("command.failed reason={}", e.getMessage());
@@ -96,8 +95,8 @@ public class CommandLine {
             out.println("No records found.");
         }
         for (DataRecord record : records) {
-            out.printf("Source: %s%nFetched at: %s%nParameters: %s%n",
-                    record.source(), record.fetchedAt(), record.parameters());
+            out.printf("Source: %s%nFetched at: %s%nParameters: %s%n", record.source(), record.fetchedAt(),
+                    record.parameters());
             for (DataItem item : record.items()) {
                 out.println("  " + item.id());
                 item.attributes().forEach((key, value) -> out.printf("    %s: %s%n", key, value));

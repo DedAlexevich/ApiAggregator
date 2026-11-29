@@ -48,29 +48,23 @@ public class Main {
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         ApiHttpClient http = new ApiHttpClient(client);
 
-        Map<String, Supplier<IDataSource>> sources = Map.of(
-                "meteo", () -> new OpenMeteoMarineSource(http, mapper),
+        Map<String, Supplier<IDataSource>> sources = Map.of("meteo", () -> new OpenMeteoMarineSource(http, mapper),
                 "auto", () -> new AutoDevSource(http, mapper, readKey("AUTO_DEV_API_KEY")),
-                "exchange", () -> new ExchangeRatesSource(http, mapper, readKey("EXCHANGE_RATES_API_KEY"))
-        );
-        Map<String, IDataStorage> storages = Map.of(
-                "json", new JsonDataStorage(mapper),
-                "csv", new CsvDataStorage(mapper)
-        );
+                "exchange", () -> new ExchangeRatesSource(http, mapper, readKey("EXCHANGE_RATES_API_KEY")));
+
+        Map<String, IDataStorage> storages = Map.of("json", new JsonDataStorage(mapper),
+                "csv", new CsvDataStorage(mapper));
 
         Aggregator aggregator = new Aggregator(sources, storages);
-        aggregator.configure("meteo", Map.of(
-                "latitude", "43.3",
+        aggregator.configure("meteo", Map.of("latitude", "43.3",
                 "longitude", "5.4",
                 "hourly", "wave_height,wave_period,wave_direction,sea_surface_temperature",
-                "forecast_days", "1"
-        ));
+                "forecast_days", "1"));
         aggregator.configure("auto", Map.of("vehicle.make", "Toyota", "limit", "5"));
         aggregator.configure("exchange", Map.of("symbols", "USD,GBP,JPY"));
 
         return new CommandLine(aggregator, aggregator, aggregator, new CommandParser(storages.keySet()), sources.keySet(),
-                System.out
-        );
+                System.out);
     }
 
     private static String readKey(String name) {
