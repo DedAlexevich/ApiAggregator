@@ -55,6 +55,7 @@ public class CommandLine {
                 default -> throw new IllegalArgumentException("Unknown command");
             };
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             out.println("Execution interrupted");
             log.warn("command.interrupted");
             return 3;
