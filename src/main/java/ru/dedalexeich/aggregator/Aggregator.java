@@ -60,7 +60,7 @@ public class Aggregator implements IDataFetcher, IDataQuery, ISourceConfigurator
             } catch (InterruptedException e) {
                 log.warn("source.interrupted source={}", name);
                 throw e;
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException | IllegalStateException | IllegalArgumentException e) {
                 failed.add(name);
                 log.warn("source.failed source={} reason={}", name, e.getMessage());
             }

@@ -34,12 +34,9 @@ public class Main {
         log.info("application.started argumentCount={}", args.length);
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
             exitCode = createCommandLine(client).run(args);
-        } catch (RuntimeException e) {
-            log.error("application.failed reason={}", e.getMessage());
-            exitCode = 1;
         }
 
-        System.exit(exitCode);
+        log.info("Stop program with code={}", exitCode);
     }
 
     private static CommandLine createCommandLine(HttpClient client) {

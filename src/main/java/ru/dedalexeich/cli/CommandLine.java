@@ -58,7 +58,7 @@ public class CommandLine {
             out.println("Execution interrupted");
             log.warn("command.interrupted");
             return 3;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             out.println("Error: " + e.getMessage());
             log.error("command.failed reason={}", e.getMessage());
             return 1;
