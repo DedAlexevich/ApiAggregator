@@ -5,16 +5,10 @@ import ru.dedalexeich.storage.WriteMode;
 import java.nio.file.Path;
 import java.util.*;
 
-public class CommandParser {
-
-    private final List<String> formatNames;
+public record CommandParser(List<String> formatNames) {
 
     public CommandParser(Set<String> formatNames) {
-        this.formatNames = formatNames.stream().sorted().toList();
-    }
-
-    public List<String> formatNames() {
-        return formatNames;
+        this(formatNames.stream().sorted().toList());
     }
 
     public Command parse(String[] args) {
