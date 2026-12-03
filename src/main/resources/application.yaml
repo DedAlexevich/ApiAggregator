@@ -1,0 +1,25 @@
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-numbers-for-enums: true
+    mapper:
+      accept-case-insensitive-enums: true
+polling:
+  n: 2
+  t: 60
+  format: json
+  mode: APPEND
+  files:
+    json: data/results.json
+    csv: data/results.csv
+  sources:
+    meteo:
+      - {latitude: "43.3", longitude: "5.4", hourly: wave_height, forecast_days: "1"}
+      - {latitude: "44.4", longitude: "8.9", hourly: wave_period, forecast_days: "1"}
+    auto:
+      - {"[vehicle.make]": Toyota, limit: "5"}
+      - {"[vehicle.make]": Honda, limit: "5"}
+    exchange:
+      - {symbols: "USD,GBP"}
+      - {symbols: "CHF,JPY"}
