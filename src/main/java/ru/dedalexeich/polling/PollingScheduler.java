@@ -1,6 +1,5 @@
 package ru.dedalexeich.polling;
 
-import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import ru.dedalexeich.data.DataRecord;
 
