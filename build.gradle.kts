@@ -17,6 +17,8 @@ dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.8"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.apache.commons:commons-csv:1.14.1")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
