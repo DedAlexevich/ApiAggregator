@@ -1,12 +1,12 @@
 package ru.dedalexeich.storage;
 
-import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
+import org.springframework.stereotype.Component;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
 

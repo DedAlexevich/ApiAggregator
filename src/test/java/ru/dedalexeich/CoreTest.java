@@ -4,14 +4,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.dedalexeich.data.*;
+import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;
-import ru.dedalexeich.source.*;
+import ru.dedalexeich.source.AutoDevSource;
+import ru.dedalexeich.source.ExchangeRatesSource;
+import ru.dedalexeich.source.OpenMeteoMarineSource;
 import ru.dedalexeich.utils.ApiKeys;
 
 import java.io.IOException;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -62,7 +66,7 @@ class CoreTest {
         when(http.get(any(), anyMap())).thenReturn("""
                 {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
                 """);
-        DataRecord rates = new ExchangeRatesSource(http, mapper, keys).fetch(Map.of("symbols","USD"));
+        DataRecord rates = new ExchangeRatesSource(http, mapper, keys).fetch(Map.of("symbols", "USD"));
         assertEquals("EUR/USD", rates.items().getFirst().id());
         assertFalse(rates.parameters().containsKey("access_key"));
     }

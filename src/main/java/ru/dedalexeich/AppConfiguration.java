@@ -1,14 +1,16 @@
 package ru.dedalexeich;
 
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
-import ru.dedalexeich.net.*;
-import ru.dedalexeich.polling.*;
+import ru.dedalexeich.net.ApiHttpClient;
+import ru.dedalexeich.net.IHttpGetter;
+import ru.dedalexeich.polling.PollingService;
+import ru.dedalexeich.polling.PollingSettings;
 import ru.dedalexeich.source.IDataSource;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.storage.IDataStorage;
 import ru.dedalexeich.utils.ApiKeys;
 
 import java.io.IOException;

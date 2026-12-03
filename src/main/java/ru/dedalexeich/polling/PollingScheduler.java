@@ -1,20 +1,25 @@
 package ru.dedalexeich.polling;
 
 import jakarta.annotation.PreDestroy;
-import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
 import ru.dedalexeich.data.DataRecord;
+
 import java.io.IOException;
-import java.util.*;
-import java.util.concurrent.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class PollingScheduler {
     private final ObjectProvider<ScheduledExecutorService> pools;
-    private ScheduledExecutorService executor;
     private final PollingService service;
     private final PollingSettings settings;
     private final List<ScheduledFuture<?>> futures = new ArrayList<>();
+    private ScheduledExecutorService executor;
     private PollingSession session;
     private PollingState state = PollingState.STOPPED;
     private boolean closing;
@@ -94,7 +99,9 @@ public class PollingScheduler {
 
     @PreDestroy
     void close() {
-        synchronized (this) { closing = true; }
+        synchronized (this) {
+            closing = true;
+        }
         stop();
     }
 
@@ -105,7 +112,9 @@ public class PollingScheduler {
 
     public List<DataRecord> data(String source) throws IOException {
         PollingSession current;
-        synchronized (this) { current = session; }
+        synchronized (this) {
+            current = session;
+        }
         return service.read(current, source);
     }
 }
