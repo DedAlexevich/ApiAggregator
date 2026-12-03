@@ -24,6 +24,8 @@
         </encoder>
     </appender>
 
+    <logger name="ru.dedalexeich.net.ApiHttpClient" level="OFF"/>
+
     <root level="INFO">
         <appender-ref ref="FILE"/>
         <appender-ref ref="CONSOLE"/>

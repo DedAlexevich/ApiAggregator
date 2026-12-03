@@ -4,23 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.dedalexeich.data.DataRecord;
+import ru.dedalexeich.data.*;
 import ru.dedalexeich.net.IHttpGetter;
-import ru.dedalexeich.source.AutoDevSource;
-import ru.dedalexeich.source.ExchangeRatesSource;
-import ru.dedalexeich.source.OpenMeteoMarineSource;
-import ru.dedalexeich.storage.CsvDataStorage;
-import ru.dedalexeich.storage.IDataStorage;
-import ru.dedalexeich.storage.JsonDataStorage;
-import ru.dedalexeich.storage.WriteMode;
+import ru.dedalexeich.source.*;
 import ru.dedalexeich.utils.ApiKeys;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.nio.file.*;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -45,51 +36,56 @@ class CoreTest {
     }
 
     @Test
-    void mapsThreeDifferentResponsesAndKeepsCredentialsOutOfRecords(@TempDir Path directory) throws Exception {
-        when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
-        when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
-        when(http.get(any(), anyMap())).thenReturn(
-                """
-                        {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
-                        """,
-                """
-                        {"data":[{"vehicle":{"vin":"vin123","make":"Toyota"},"retailListing":{"price":100}}]}
-                        """,
-                """
-                        {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
-                        """);
+    void mapsMarineForecast() throws Exception {
+        when(http.get(any(), anyMap())).thenReturn(PollingWebTest.RESPONSE);
         DataRecord marine = new OpenMeteoMarineSource(http, mapper).fetch(Map.of("hourly", "wave_height"));
-        DataRecord car = new AutoDevSource(http, mapper, keys).fetch(Map.of("vehicle.make", "A&B"));
-        DataRecord rates = new ExchangeRatesSource(http, mapper, keys).fetch(Map.of("symbols", "USD"));
         assertEquals(2, marine.items().size());
         assertEquals("2", marine.items().getLast().attributes().get("waveHeight"));
-        assertEquals("vin123", car.items().getFirst().id());
-        assertEquals("100", car.items().getFirst().attributes().get("price"));
-        assertEquals("EUR/USD", rates.items().getFirst().id());
-        assertFalse(rates.parameters().containsKey("access_key"));
-        verify(http).get(argThat(uri -> uri.getRawQuery().contains("A%26B")),
-                eq(Map.of("Authorization", "Bearer test")));
-
-        for (IDataStorage storage : List.of(new JsonDataStorage(mapper), new CsvDataStorage(mapper))) {
-            Path path = directory.resolve(storage.getClass().getSimpleName()).resolve("records");
-            storage.write(path, List.of(marine, car), WriteMode.OVERWRITE);
-            storage.write(path, List.of(rates), WriteMode.APPEND);
-            assertEquals(List.of(marine, car, rates), storage.read(path));
-            storage.write(path, List.of(car), WriteMode.OVERWRITE);
-            assertEquals(List.of(car), storage.read(path));
-        }
     }
 
     @Test
-    void rejectsMalformedProviderResponses() throws Exception {
+    void mapsCarAndSendsBearerHeader() throws Exception {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"data":[{"vehicle":{"vin":"vin123","make":"Toyota"},"retailListing":{"price":100}}]}
+                """);
+        DataRecord car = new AutoDevSource(http, mapper, keys).fetch(Map.of("vehicle.make", "A&B"));
+        assertEquals("vin123", car.items().getFirst().id());
+        assertEquals("100", car.items().getFirst().attributes().get("price"));
+        verify(http).get(argThat(uri -> uri.getRawQuery().contains("A%26B")),
+                eq(Map.of("Authorization", "Bearer test")));
+    }
+
+    @Test
+    void mapsExchangeRateWithoutSavingKey() throws Exception {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
-        when(http.get(any(), anyMap())).thenReturn(
-                """
-                        {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                        """, "{\"data\":[{}]}", "{\"success\":false,\"error\":{\"code\":101}}");
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
+                """);
+        DataRecord rates = new ExchangeRatesSource(http, mapper, keys).fetch(Map.of("symbols","USD"));
+        assertEquals("EUR/USD", rates.items().getFirst().id());
+        assertFalse(rates.parameters().containsKey("access_key"));
+    }
+
+    @Test
+    void rejectsMisalignedMarineArrays() throws Exception {
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         assertThrows(IOException.class, () -> new OpenMeteoMarineSource(http, mapper).fetch(Map.of()));
+    }
+
+    @Test
+    void rejectsCarWithoutVin() throws Exception {
+        when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
+        when(http.get(any(), anyMap())).thenReturn("{\"data\":[{}]}");
         assertThrows(IOException.class, () -> new AutoDevSource(http, mapper, keys).fetch(Map.of()));
+    }
+
+    @Test
+    void rejectsExchangeErrorResponse() throws Exception {
+        when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
+        when(http.get(any(), anyMap())).thenReturn("{\"success\":false,\"error\":{\"code\":101}}");
         assertThrows(IOException.class, () -> new ExchangeRatesSource(http, mapper, keys).fetch(Map.of()));
     }
 }

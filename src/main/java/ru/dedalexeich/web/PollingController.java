@@ -1,10 +1,8 @@
 package ru.dedalexeich.web;
 
 import org.springframework.web.bind.annotation.*;
+import ru.dedalexeich.polling.*;
 import ru.dedalexeich.data.DataRecord;
-import ru.dedalexeich.polling.PollingScheduler;
-import ru.dedalexeich.polling.StartRequest;
-
 import java.io.IOException;
 import java.util.List;
 
@@ -17,19 +15,15 @@ public class PollingController {
     }
 
     @PostMapping("/polling/start")
-    public PollingScheduler.Status start(@RequestBody(required = false) StartRequest request) {
+    public PollingStatus start(@RequestBody(required = false) StartRequest request) {
         return scheduler.start(request == null ? StartRequest.DEFAULTS : request);
     }
 
     @PostMapping("/polling/stop")
-    public PollingScheduler.Status stop() {
-        return scheduler.stop();
-    }
+    public PollingStatus stop() { return scheduler.stop(); }
 
     @GetMapping("/polling/status")
-    public PollingScheduler.Status status() {
-        return scheduler.status();
-    }
+    public PollingStatus status() { return scheduler.status(); }
 
     @GetMapping("/data")
     public List<DataRecord> data(@RequestParam(name = "source", required = false) String source) throws IOException {

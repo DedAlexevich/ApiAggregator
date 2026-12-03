@@ -2,7 +2,6 @@ package ru.dedalexeich.polling;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import ru.dedalexeich.storage.WriteMode;
-
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
