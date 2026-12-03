@@ -1,8 +1,8 @@
 package ru.dedalexeich.storage;
 
-import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Component;
 import ru.dedalexeich.data.DataRecord;
 
 import java.io.IOException;
