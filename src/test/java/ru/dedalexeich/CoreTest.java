@@ -40,7 +40,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsMarineForecast() throws Exception {
+    void mapsMarineForecast() throws IOException, InterruptedException {
         when(http.get(any(), anyMap())).thenReturn(PollingWebTest.RESPONSE);
         DataRecord marine = new OpenMeteoMarineSource(http, mapper).fetch(Map.of("hourly", "wave_height"));
         assertEquals(2, marine.items().size());
@@ -48,7 +48,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsCarAndSendsBearerHeader() throws Exception {
+    void mapsCarAndSendsBearerHeader() throws IOException, InterruptedException {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"data":[{"vehicle":{"vin":"vin123","make":"Toyota"},"retailListing":{"price":100}}]}
@@ -61,7 +61,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsExchangeRateWithoutSavingKey() throws Exception {
+    void mapsExchangeRateWithoutSavingKey() throws IOException, InterruptedException {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
@@ -72,7 +72,7 @@ class CoreTest {
     }
 
     @Test
-    void rejectsMisalignedMarineArrays() throws Exception {
+    void rejectsMisalignedMarineArrays() throws IOException, InterruptedException {
         when(http.get(any(), anyMap())).thenReturn("""
                 {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
                 """);
@@ -80,14 +80,14 @@ class CoreTest {
     }
 
     @Test
-    void rejectsCarWithoutVin() throws Exception {
+    void rejectsCarWithoutVin() throws IOException, InterruptedException {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
         when(http.get(any(), anyMap())).thenReturn("{\"data\":[{}]}");
         assertThrows(IOException.class, () -> new AutoDevSource(http, mapper, keys).fetch(Map.of()));
     }
 
     @Test
-    void rejectsExchangeErrorResponse() throws Exception {
+    void rejectsExchangeErrorResponse() throws IOException, InterruptedException {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
         when(http.get(any(), anyMap())).thenReturn("{\"success\":false,\"error\":{\"code\":101}}");
         assertThrows(IOException.class, () -> new ExchangeRatesSource(http, mapper, keys).fetch(Map.of()));

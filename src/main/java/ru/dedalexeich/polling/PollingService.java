@@ -4,21 +4,39 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.source.IDataSource;
-import ru.dedalexeich.storage.IDataStorage;
-import ru.dedalexeich.storage.WriteMode;
-
+import ru.dedalexeich.storage.*;
 import java.io.IOException;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.util.*;
 
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);
     private final Map<String, IDataSource> sources;
-    private final Map<String, IDataStorage> storages;
+    private final Map<String,IDataStorage> storages;
 
-    public PollingService(Map<String, IDataSource> sources, Map<String, IDataStorage> storages) {
+    public PollingService(Map<String, IDataSource> sources, Map<String,IDataStorage> storages) {
         this.sources = Map.copyOf(sources);
         this.storages = Map.copyOf(storages);
+    }
+
+    public PollingSession plan(PollingSettings settings, StartRequest request) {
+        String format = request.format() == null ? settings.format() : request.format();
+        if (!storages.containsKey(format) || !settings.files().containsKey(format)) {
+            throw new IllegalArgumentException("Unknown format: " + format);
+        }
+        List<String> selected = request.sources() == null ? List.copyOf(settings.sources().keySet()) : request.sources();
+        Map<String, List<Map<String, String>>> overrides = validatedOverrides(request, selected);
+        List<PollingTask> tasks = new ArrayList<>();
+        for (String name : selected) {
+            if (name == null || !sources.containsKey(name)) {
+                throw new IllegalArgumentException("Unknown source: " + name);
+            }
+            List<Map<String, String>> sets = overrides.getOrDefault(name, settings.sources().get(name));
+            addTasks(tasks, name, sets);
+        }
+        return new PollingSession(tasks, format, settings.files().get(format),
+                request.mode() == null ? settings.mode() : request.mode());
     }
 
     private static void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
@@ -48,25 +66,6 @@ public class PollingService {
         return overrides;
     }
 
-    public PollingSession plan(PollingSettings settings, StartRequest request) {
-        String format = request.format() == null ? settings.format() : request.format();
-        if (!storages.containsKey(format) || !settings.files().containsKey(format)) {
-            throw new IllegalArgumentException("Unknown format: " + format);
-        }
-        List<String> selected = request.sources() == null ? List.copyOf(settings.sources().keySet()) : request.sources();
-        Map<String, List<Map<String, String>>> overrides = validatedOverrides(request, selected);
-        List<PollingTask> tasks = new ArrayList<>();
-        for (String name : selected) {
-            if (name == null || !sources.containsKey(name)) {
-                throw new IllegalArgumentException("Unknown source: " + name);
-            }
-            List<Map<String, String>> sets = overrides.getOrDefault(name, settings.sources().get(name));
-            addTasks(tasks, name, sets);
-        }
-        return new PollingSession(tasks, format, settings.files().get(format),
-                request.mode() == null ? settings.mode() : request.mode());
-    }
-
     public void poll(PollingSession session, PollingTask task) {
         String result = "ERROR";
         log.info("[START] api={} parameters={}", task.source(), task.parameters());
@@ -80,15 +79,10 @@ public class PollingService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             result = "INTERRUPTED";
+        } catch (HttpTimeoutException e) {
+            result = "TIMEOUT";
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-
             result = e.getClass().getSimpleName();
-            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-                if (cause instanceof java.net.http.HttpTimeoutException) {
-                    result = "TIMEOUT";
-                    break;
-                }
-            }
         } finally {
             log.info("[END] api={} parameters={} result={}", task.source(), task.parameters(), result);
         }

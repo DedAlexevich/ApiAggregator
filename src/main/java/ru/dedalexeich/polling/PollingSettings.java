@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 @ConfigurationProperties("polling")
-public record PollingSettings(int n, int t, String format, WriteMode mode,
-                              Map<String, Path> files, Map<String, List<Map<String, String>>> sources) {
+public record PollingSettings(int n, int t, String format, WriteMode mode, Map<String, Path> files,
+                              Map<String, List<Map<String, String>>> sources) {
     public PollingSettings {
         if (n < 1 || t < 1) {
             throw new IllegalArgumentException("n and t must be positive");

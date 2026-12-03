@@ -32,7 +32,7 @@ class PollingWriteTest {
     private PollingSettings settings;
 
     @BeforeEach
-    void prepareExistingFile() throws Exception {
+    void prepareExistingFile() throws IOException, InterruptedException {
         JsonDataStorage storage = new JsonDataStorage(new ObjectMapper().registerModule(new JavaTimeModule()));
         Path file = directory.resolve("saved.json");
         storage.write(file, List.of(old), WriteMode.OVERWRITE);
@@ -43,7 +43,7 @@ class PollingWriteTest {
     }
 
     @Test
-    void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws Exception {
+    void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws IOException, InterruptedException {
         when(source.fetch(task.parameters())).thenThrow(new IOException("offline")).thenReturn(current);
         PollingSession session = service.plan(settings, StartRequest.DEFAULTS);
         service.poll(session, task);
