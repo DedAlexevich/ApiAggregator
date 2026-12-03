@@ -1,7 +1,9 @@
 package ru.dedalexeich.source;
 
+import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ru.dedalexeich.utils.ApiKeys;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;
@@ -15,26 +17,25 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Component(ExchangeRatesSource.NAME)
 public class ExchangeRatesSource implements IDataSource {
 
+    static final String NAME = "exchange";
     private static final String URL = "https://api.exchangeratesapi.io/v1/latest";
 
     private final IHttpGetter httpClient;
     private final ObjectMapper objectMapper;
-    private final String apiKey;
+    private final ApiKeys apiKeys;
 
-    public ExchangeRatesSource(IHttpGetter httpClient, ObjectMapper objectMapper, String apiKey) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalArgumentException("ExchangeRates API key is missing");
-        }
+    public ExchangeRatesSource(IHttpGetter httpClient, ObjectMapper objectMapper, ApiKeys apiKeys) {
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
-        this.apiKey = apiKey;
+        this.apiKeys = apiKeys;
     }
 
     @Override
     public String getName() {
-        return "exchange";
+        return NAME;
     }
 
     @Override
@@ -48,11 +49,11 @@ public class ExchangeRatesSource implements IDataSource {
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
         if (parameters.containsKey("access_key")) {
-            throw new IllegalArgumentException("Pass the API key through the constructor");
+            throw new IllegalArgumentException("Configure the API key through the environment or .env");
         }
 
         Map<String, String> query = new HashMap<>(parameters);
-        query.put("access_key", apiKey);
+        query.put("access_key", apiKeys.get("EXCHANGE_RATES_API_KEY"));
 
         URI uri = QueryUriBuilder.build(URL, query);
         String json = httpClient.get(uri, Map.of());
