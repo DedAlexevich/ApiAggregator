@@ -1,0 +1,122 @@
+package ru.dedalexeich;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import ru.dedalexeich.net.IHttpGetter;
+import ru.dedalexeich.polling.PollingScheduler;
+
+import java.net.http.HttpTimeoutException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class PollingWebTest {
+    static final String RESPONSE = """
+            {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
+            """;
+    @TempDir static Path directory;
+    @DynamicPropertySource
+    static void config(DynamicPropertyRegistry registry) {
+        registry.add("polling.files.json", () -> directory.resolve("data.json").toString());
+        registry.add("polling.files.csv", () -> directory.resolve("data.csv").toString());
+        registry.add("polling.t", () -> 1);
+    }
+    @Autowired MockMvc mvc;
+    @Autowired PollingScheduler scheduler;
+    @MockitoBean IHttpGetter http;
+
+    @AfterEach void stopSession() { scheduler.stop(); }
+
+    @Test
+    void defaultConfigurationAndInvalidRequests() throws Exception {
+        when(http.get(any(),anyMap())).thenReturn(RESPONSE);
+        mvc.perform(get("/polling/status")).andExpect(jsonPath("$.state").value("STOPPED"));
+        for (String invalid : new String[]{"{\"format\":\"xml\"}","{\"mode\":\"bad\"}","{\"sources\":[]}",
+                "{\"sources\":[\"bad\"]}","{\"sources\":[\"meteo\",\"meteo\"]}",
+                "{\"parameters\":{\"meteo\":[{},{}]}}","{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}",
+                "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}","{\"unknown\":1}"}) {
+            mvc.perform(post("/polling/start").contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/polling/start")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tasks.length()").value(6)).andExpect(jsonPath("$.n").value(2));
+        mvc.perform(post("/polling/start")).andExpect(status().isConflict());
+        mvc.perform(post("/polling/stop")).andExpect(jsonPath("$.state").value("STOPPED"));
+    }
+
+    @Test
+    void stopDrainsWorkersAndWritesEachCompletedRecordOnce() throws Exception {
+        CountDownLatch entered = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        when(http.get(any(),anyMap())).thenAnswer(inv -> {
+            calls.incrementAndGet();
+            entered.countDown();
+            if (!release.await(8, SECONDS)) throw new AssertionError("worker was not released");
+            return RESPONSE;
+        });
+        String body = """
+                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1"},{"latitude":"2"},{"latitude":"3"}]},
+                 "format":"csv","mode":"overwrite"}
+                """;
+        try {
+            mvc.perform(post("/polling/start").contentType("application/json").content(body))
+                    .andExpect(jsonPath("$.tasks.length()").value(3));
+            assertTrue(entered.await(5, SECONDS));
+            CompletableFuture<Void> stopping = CompletableFuture.runAsync(scheduler::stop);
+            await().atMost(Duration.ofSeconds(4)).until(() -> scheduler.status().state()==PollingScheduler.State.STOPPING);
+            assertFalse(stopping.isDone());
+            assertEquals(2, calls.get());
+            release.countDown();
+            stopping.get(5, SECONDS);
+        } finally { release.countDown(); }
+        assertEquals(2, calls.get());
+        mvc.perform(get("/data").param("source","meteo")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/data").param("source","auto")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void failedPollRepeatsAfterDelayMeasuredFromCompletion() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        AtomicLong finished = new AtomicLong();
+        AtomicLong gap = new AtomicLong();
+        CountDownLatch firstStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        when(http.get(any(),anyMap())).thenAnswer(inv -> {
+            if (calls.incrementAndGet() == 1) {
+                firstStarted.countDown();
+                if (!releaseFirst.await(5, SECONDS)) throw new AssertionError("worker was not released");
+                finished.set(System.nanoTime());
+                throw new HttpTimeoutException("simulated timeout");
+            }
+            gap.compareAndSet(0, System.nanoTime()-finished.get());
+            return RESPONSE;
+        });
+        try {
+            mvc.perform(post("/polling/start").contentType("application/json").content("""
+                    {"sources":["meteo"],"parameters":{"meteo":[{"hourly":"wave_height"}]},"mode":"overwrite"}
+                    """)).andExpect(status().isOk());
+            assertTrue(firstStarted.await(5, SECONDS));
+        } finally { releaseFirst.countDown(); }
+        await().atMost(Duration.ofSeconds(6)).until(() -> gap.get() > 0);
+        scheduler.stop();
+        assertTrue(gap.get() >= SECONDS.toNanos(1));
+        mvc.perform(get("/data")).andExpect(jsonPath("$[0].source").value("meteo"));
+    }
+}
