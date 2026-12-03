@@ -1,38 +1,41 @@
 plugins {
     id("java")
     id("application")
+    id("jacoco")
 }
 
 group = "ru.dedalexeich"
-version = "1.0-SNAPSHOT"
+version = "2.0"
 
 repositories {
     mavenCentral()
 }
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-}
-
-
-application {
-    mainClass.set("ru.dedalexeich.Main")
-}
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+application.mainClass = "ru.dedalexeich.Main"
 
 dependencies {
-    testImplementation(platform("org.junit:junit-bom:6.0.0"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.22.4")
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.8"))
+    implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.apache.commons:commons-csv:1.14.1")
-    implementation("ch.qos.logback:logback-classic:1.6.5")
-    implementation("org.slf4j:slf4j-api:2.0.20")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-
-tasks.test {
-    useJUnitPlatform()
+jacoco.toolVersion = "0.8.14"
+tasks.test { useJUnitPlatform() }
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports { xml.required = true }
 }
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
+}
+tasks.check { dependsOn(tasks.jacocoTestReport, tasks.jacocoTestCoverageVerification) }
