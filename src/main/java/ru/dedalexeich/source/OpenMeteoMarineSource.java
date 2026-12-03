@@ -1,8 +1,8 @@
 package ru.dedalexeich.source;
 
-import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Component;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;

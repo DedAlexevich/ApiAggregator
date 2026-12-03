@@ -8,22 +8,26 @@ import org.junit.jupiter.api.io.TempDir;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.polling.*;
 import ru.dedalexeich.source.IDataSource;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.storage.JsonDataStorage;
+import ru.dedalexeich.storage.WriteMode;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class PollingWriteTest {
-    @TempDir Path directory;
     private final IDataSource source = mock(IDataSource.class);
     private final PollingTask task = new PollingTask("meteo", Map.of());
     private final DataRecord current = new DataRecord("meteo", Instant.EPOCH, Map.of(), List.of());
     private final DataRecord old = new DataRecord("old", Instant.EPOCH, Map.of(), List.of());
+    @TempDir
+    Path directory;
     private PollingService service;
     private PollingSettings settings;
 

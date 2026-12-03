@@ -1,9 +1,10 @@
 package ru.dedalexeich;
 
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,14 +19,19 @@ import ru.dedalexeich.polling.PollingState;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,24 +39,32 @@ class PollingWebTest {
     static final String RESPONSE = """
             {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
             """;
-    @TempDir static Path directory;
+    @TempDir
+    static Path directory;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    PollingScheduler scheduler;
+    @MockitoBean
+    IHttpGetter http;
+
     @DynamicPropertySource
     static void config(DynamicPropertyRegistry registry) {
         registry.add("polling.files.json", () -> directory.resolve("data.json").toString());
         registry.add("polling.files.csv", () -> directory.resolve("data.csv").toString());
         registry.add("polling.t", () -> 1);
     }
-    @Autowired MockMvc mvc;
-    @Autowired PollingScheduler scheduler;
-    @MockitoBean IHttpGetter http;
 
-    @AfterEach void stopSession() { scheduler.stop(); }
+    @AfterEach
+    void stopSession() {
+        scheduler.stop();
+    }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"format\":\"xml\"}","{\"mode\":\"bad\"}","{\"sources\":[]}",
-                "{\"sources\":[\"bad\"]}","{\"sources\":[\"meteo\",\"meteo\"]}",
-                "{\"parameters\":{\"meteo\":[{},{}]}}","{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}",
-                "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}","{\"unknown\":1}"})
+    @ValueSource(strings = {"{\"format\":\"xml\"}", "{\"mode\":\"bad\"}", "{\"sources\":[]}",
+            "{\"sources\":[\"bad\"]}", "{\"sources\":[\"meteo\",\"meteo\"]}",
+            "{\"parameters\":{\"meteo\":[{},{}]}}", "{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}",
+            "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}", "{\"unknown\":1}"})
     void rejectsInvalidStartRequest(String invalid) throws Exception {
         mvc.perform(post("/polling/start").contentType("application/json").content(invalid))
                 .andExpect(status().isBadRequest());
@@ -87,7 +101,7 @@ class PollingWebTest {
         CountDownLatch entered = new CountDownLatch(2);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
-        when(http.get(any(),anyMap())).thenAnswer(inv -> {
+        when(http.get(any(), anyMap())).thenAnswer(inv -> {
             calls.incrementAndGet();
             entered.countDown();
             if (!release.await(8, SECONDS)) {
@@ -104,15 +118,17 @@ class PollingWebTest {
                     .andExpect(jsonPath("$.tasks.length()").value(3));
             assertTrue(entered.await(5, SECONDS));
             CompletableFuture<Void> stopping = CompletableFuture.runAsync(scheduler::stop);
-            await().atMost(Duration.ofSeconds(4)).until(() -> scheduler.status().state()==PollingState.STOPPING);
+            await().atMost(Duration.ofSeconds(4)).until(() -> scheduler.status().state() == PollingState.STOPPING);
             assertFalse(stopping.isDone());
             assertEquals(2, calls.get());
             release.countDown();
             stopping.get(5, SECONDS);
-        } finally { release.countDown(); }
+        } finally {
+            release.countDown();
+        }
         assertEquals(2, calls.get());
-        mvc.perform(get("/data").param("source","meteo")).andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(get("/data").param("source","auto")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/data").param("source", "meteo")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/data").param("source", "auto")).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
@@ -122,7 +138,7 @@ class PollingWebTest {
         AtomicLong gap = new AtomicLong();
         CountDownLatch firstStarted = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
-        when(http.get(any(),anyMap())).thenAnswer(inv -> {
+        when(http.get(any(), anyMap())).thenAnswer(inv -> {
             if (calls.incrementAndGet() == 1) {
                 firstStarted.countDown();
                 if (!releaseFirst.await(5, SECONDS)) {
@@ -131,7 +147,7 @@ class PollingWebTest {
                 finished.set(System.nanoTime());
                 throw new HttpTimeoutException("simulated timeout");
             }
-            gap.compareAndSet(0, System.nanoTime()-finished.get());
+            gap.compareAndSet(0, System.nanoTime() - finished.get());
             return RESPONSE;
         });
         try {
@@ -139,7 +155,9 @@ class PollingWebTest {
                     {"sources":["meteo"],"parameters":{"meteo":[{"hourly":"wave_height"}]},"mode":"overwrite"}
                     """)).andExpect(status().isOk());
             assertTrue(firstStarted.await(5, SECONDS));
-        } finally { releaseFirst.countDown(); }
+        } finally {
+            releaseFirst.countDown();
+        }
         await().atMost(Duration.ofSeconds(6)).until(() -> gap.get() > 0);
         scheduler.stop();
         assertTrue(gap.get() >= SECONDS.toNanos(1));

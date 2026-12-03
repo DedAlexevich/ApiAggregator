@@ -7,7 +7,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.storage.CsvDataStorage;
+import ru.dedalexeich.storage.IDataStorage;
+import ru.dedalexeich.storage.JsonDataStorage;
+import ru.dedalexeich.storage.WriteMode;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -19,10 +22,11 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class StorageTest {
-    @TempDir Path directory;
     private final DataRecord first = new DataRecord("auto", Instant.EPOCH, Map.of("limit", "1"),
             List.of(new DataItem("VIN", Map.of("make", "Toyota"))));
     private final DataRecord second = new DataRecord("exchange", Instant.EPOCH, Map.of(), List.of());
+    @TempDir
+    Path directory;
 
     static Stream<IDataStorage> storages() {
         ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
