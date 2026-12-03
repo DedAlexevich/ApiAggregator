@@ -27,26 +27,32 @@ public class PollingService {
 
     public Session plan(PollingSettings settings, StartRequest request) {
         String format = request.format() == null ? settings.format() : request.format();
-        if (!storages.containsKey(format) || !settings.files().containsKey(format))
+        if (!storages.containsKey(format) || !settings.files().containsKey(format)) {
             throw new IllegalArgumentException("Unknown format: " + format);
+        }
         List<String> selected = request.sources() == null ? List.copyOf(settings.sources().keySet()) : request.sources();
-        if (selected.isEmpty() || new HashSet<>(selected).size() != selected.size())
+        if (selected.isEmpty() || new HashSet<>(selected).size() != selected.size()) {
             throw new IllegalArgumentException("Expected a nonempty list of distinct sources");
+        }
         Map<String, List<Map<String, String>>> overrides = request.parameters() == null ? Map.of() : request.parameters();
-        if (!selected.containsAll(overrides.keySet()))
+        if (!selected.containsAll(overrides.keySet())) {
             throw new IllegalArgumentException("Parameters supplied for unselected sources");
+        }
         List<Task> tasks = new ArrayList<>();
         for (String name : selected) {
-            if (name == null || !sources.containsKey(name))
+            if (name == null || !sources.containsKey(name)) {
                 throw new IllegalArgumentException("Unknown source: " + name);
+            }
             List<Map<String, String>> sets = overrides.getOrDefault(name, settings.sources().get(name));
-            if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size())
+            if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
                 throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
+            }
             for (Map<String, String> params : sets) {
                 if (params == null || params.entrySet().stream().anyMatch(e ->
                         e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
-                                || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization")))
+                                || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization"))) {
                     throw new IllegalArgumentException("Invalid query parameters for " + name);
+                }
                 tasks.add(new Task(name, Map.copyOf(params)));
             }
         }
@@ -67,7 +73,7 @@ public class PollingService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             result = "INTERRUPTED";
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
 
             result = e.getClass().getSimpleName();
             for (Throwable cause = e; cause != null; cause = cause.getCause()) {
@@ -82,7 +88,9 @@ public class PollingService {
     }
 
     public synchronized List<DataRecord> read(Session session, String source) throws IOException {
-        if (Files.notExists(session.path)) return List.of();
+        if (Files.notExists(session.path)) {
+            return List.of();
+        }
         List<DataRecord> records = storages.get(session.format).read(session.path);
         return source == null ? records : records.stream().filter(r -> source.equals(r.source())).toList();
     }

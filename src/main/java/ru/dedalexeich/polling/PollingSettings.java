@@ -12,7 +12,9 @@ import java.util.Map;
 public record PollingSettings(int n, int t, String format, WriteMode mode,
                               Map<String, Path> files, Map<String, List<Map<String, String>>> sources) {
     public PollingSettings {
-        if (n < 1 || t < 1) throw new IllegalArgumentException("n and t must be positive");
+        if (n < 1 || t < 1) {
+            throw new IllegalArgumentException("n and t must be positive");
+        }
         files = Map.copyOf(files);
         Map<String, List<Map<String, String>>> uniqueSources = new LinkedHashMap<>();
         sources.forEach((name, sets) -> uniqueSources.put(name,

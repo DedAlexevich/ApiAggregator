@@ -6,9 +6,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;
-import ru.dedalexeich.polling.*;
+import ru.dedalexeich.polling.PollingService;
+import ru.dedalexeich.polling.PollingSettings;
+import ru.dedalexeich.polling.StartRequest;
 import ru.dedalexeich.source.OpenMeteoMarineSource;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.storage.JsonDataStorage;
+import ru.dedalexeich.storage.WriteMode;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,7 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import static org.junit.jupiter.api.Assertions.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class PollingSessionTest {
@@ -70,7 +75,9 @@ class PollingSessionTest {
         PollingSettings settings = new PollingSettings(1, 1, "json", WriteMode.APPEND,
                 Map.of("json", Path.of("data.json")), Map.of());
         ScheduledExecutorService pool = new AppConfiguration().pollingExecutor(settings);
-        try (pool) { assertTrue(pool.submit(() -> true).get(2, TimeUnit.SECONDS)); }
+        try (pool) {
+            assertTrue(pool.submit(() -> true).get(2, TimeUnit.SECONDS));
+        }
         assertTrue(pool.isTerminated());
     }
 }

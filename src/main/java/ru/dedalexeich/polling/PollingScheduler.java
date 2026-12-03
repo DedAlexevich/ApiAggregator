@@ -32,7 +32,9 @@ public class PollingScheduler {
     }
 
     public synchronized Status start(StartRequest request) {
-        if (closing || state != State.STOPPED) throw new IllegalStateException("Polling is already active");
+        if (closing || state != State.STOPPED) {
+            throw new IllegalStateException("Polling is already active");
+        }
         PollingService.Session next = service.plan(settings, request);
         executor = pools.getObject();
         try {
@@ -51,7 +53,9 @@ public class PollingScheduler {
 
     private void execute(PollingService.Session owner, PollingService.Task task) {
         synchronized (this) {
-            if (owner != session || state != State.RUNNING) return;
+            if (owner != session || state != State.RUNNING) {
+                return;
+            }
         }
         service.poll(owner, task);
     }
@@ -64,7 +68,9 @@ public class PollingScheduler {
     public Status stop() {
         ScheduledExecutorService stoppingPool;
         synchronized (this) {
-            if (state == State.STOPPED) return status();
+            if (state == State.STOPPED) {
+                return status();
+            }
             state = State.STOPPING;
             cancelTimers();
             stoppingPool = executor;
@@ -79,9 +85,13 @@ public class PollingScheduler {
                 interrupted = true;
             }
         }
-        if (interrupted) Thread.currentThread().interrupt();
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
         synchronized (this) {
-            if (executor == stoppingPool) state = State.STOPPED;
+            if (executor == stoppingPool) {
+                state = State.STOPPED;
+            }
             return status();
         }
     }
