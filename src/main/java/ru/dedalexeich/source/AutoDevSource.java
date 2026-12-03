@@ -1,7 +1,9 @@
 package ru.dedalexeich.source;
 
+import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ru.dedalexeich.utils.ApiKeys;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;
@@ -15,26 +17,25 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Component(AutoDevSource.NAME)
 public class AutoDevSource implements IDataSource {
 
+    static final String NAME = "auto";
     private static final String URL = "https://api.auto.dev/listings";
 
     private final IHttpGetter httpClient;
     private final ObjectMapper objectMapper;
-    private final String apiKey;
+    private final ApiKeys apiKeys;
 
-    public AutoDevSource(IHttpGetter httpClient, ObjectMapper objectMapper, String apiKey) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalArgumentException("Auto.dev API key is missing");
-        }
+    public AutoDevSource(IHttpGetter httpClient, ObjectMapper objectMapper, ApiKeys apiKeys) {
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
-        this.apiKey = apiKey;
+        this.apiKeys = apiKeys;
     }
 
     @Override
     public String getName() {
-        return "auto";
+        return NAME;
     }
 
     @Override
@@ -48,7 +49,7 @@ public class AutoDevSource implements IDataSource {
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
         URI uri = QueryUriBuilder.build(URL, parameters);
-        Map<String, String> headers = Map.of("Authorization", "Bearer " + apiKey);
+        Map<String, String> headers = Map.of("Authorization", "Bearer " + apiKeys.get("AUTO_DEV_API_KEY"));
         String json = httpClient.get(uri, headers);
 
         return objectMapper.readTree(json);

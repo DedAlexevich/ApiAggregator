@@ -1,5 +1,6 @@
 package ru.dedalexeich.source;
 
+import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.dedalexeich.data.DataItem;
@@ -15,8 +16,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Component(OpenMeteoMarineSource.NAME)
 public class OpenMeteoMarineSource implements IDataSource {
 
+    static final String NAME = "meteo";
     private static final String URL = "https://marine-api.open-meteo.com/v1/marine";
 
     private final IHttpGetter httpClient;
@@ -29,7 +32,7 @@ public class OpenMeteoMarineSource implements IDataSource {
 
     @Override
     public String getName() {
-        return "meteo";
+        return NAME;
     }
 
     @Override
