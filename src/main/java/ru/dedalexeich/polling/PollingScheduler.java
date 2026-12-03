@@ -1,29 +1,28 @@
 package ru.dedalexeich.polling;
 
 import jakarta.annotation.PreDestroy;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.ObjectProvider;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.storage.WriteMode;
-
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.*;
+import java.util.concurrent.*;
 
 @Service
 public class PollingScheduler {
+    public enum State { STOPPED, RUNNING, STOPPING }
+    public record Status(State state, int n, int t, List<PollingService.Task> tasks, String format, WriteMode mode) {}
+
     private final ObjectProvider<ScheduledExecutorService> pools;
+    private ScheduledExecutorService executor;
     private final PollingService service;
     private final PollingSettings settings;
     private final List<ScheduledFuture<?>> futures = new ArrayList<>();
-    private ScheduledExecutorService executor;
     private PollingService.Session session;
     private State state = State.STOPPED;
     private boolean closing;
+
     public PollingScheduler(ObjectProvider<ScheduledExecutorService> pools, PollingService service, PollingSettings settings) {
         this.pools = pools;
         this.service = service;
@@ -78,9 +77,10 @@ public class PollingScheduler {
         }
 
         boolean interrupted = false;
-        while (!stoppingPool.isTerminated()) {
+        boolean terminated = false;
+        while (!terminated) {
             try {
-                stoppingPool.awaitTermination(1, TimeUnit.DAYS);
+                terminated = stoppingPool.awaitTermination(1, TimeUnit.DAYS);
             } catch (InterruptedException e) {
                 interrupted = true;
             }
@@ -98,9 +98,7 @@ public class PollingScheduler {
 
     @PreDestroy
     void close() {
-        synchronized (this) {
-            closing = true;
-        }
+        synchronized (this) { closing = true; }
         stop();
     }
 
@@ -111,14 +109,7 @@ public class PollingScheduler {
 
     public List<DataRecord> data(String source) throws IOException {
         PollingService.Session current;
-        synchronized (this) {
-            current = session;
-        }
+        synchronized (this) { current = session; }
         return service.read(current, source);
-    }
-
-    public enum State {STOPPED, RUNNING, STOPPING}
-
-    public record Status(State state, int n, int t, List<PollingService.Task> tasks, String format, WriteMode mode) {
     }
 }
