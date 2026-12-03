@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +35,9 @@ public class ApiHttpClient implements IHttpGetter {
             response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             log.warn("http.interrupted method=GET endpoint={} durationMs={}", endpoint, elapsedMs(started));
+            throw e;
+        } catch (HttpTimeoutException e) {
+            log.warn("http.timeout method=GET endpoint={} durationMs={}", endpoint, elapsedMs(started));
             throw e;
         } catch (IOException e) {
             log.warn("http.failed method=GET endpoint={} durationMs={}", endpoint, elapsedMs(started));
