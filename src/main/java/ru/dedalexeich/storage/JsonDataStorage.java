@@ -1,8 +1,8 @@
 package ru.dedalexeich.storage;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.dedalexeich.data.DataRecord;
 
 import java.io.IOException;
@@ -14,13 +14,13 @@ import java.util.List;
 
 @Component("json")
 public class JsonDataStorage implements IDataStorage {
-    private static final TypeReference<List<DataRecord>> RECORDS_TYPE = new TypeReference<>() {
-    };
+    private final JavaType recordsType;
 
     private final ObjectMapper objectMapper;
 
     public JsonDataStorage(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        recordsType = objectMapper.getTypeFactory().constructCollectionType(List.class, DataRecord.class);
     }
 
     @Override
@@ -45,7 +45,7 @@ public class JsonDataStorage implements IDataStorage {
     public List<DataRecord> read(Path path) throws IOException {
         String json = Files.readString(path, StandardCharsets.UTF_8);
 
-        List<DataRecord> records = objectMapper.readValue(json, RECORDS_TYPE);
+        List<DataRecord> records = objectMapper.readValue(json, recordsType);
 
         if (records == null) {
             throw new IOException("Expected a JSON array of records");

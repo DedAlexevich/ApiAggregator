@@ -1,12 +1,12 @@
 package ru.dedalexeich.storage;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
-import org.springframework.stereotype.Component;
 import ru.dedalexeich.data.DataItem;
 import ru.dedalexeich.data.DataRecord;
 
@@ -29,8 +29,13 @@ public class CsvDataStorage implements IDataStorage {
     private static final CSVFormat READ_FORMAT = CSVFormat.RFC4180.builder().setHeader().get();
     private final ObjectMapper objectMapper;
 
+    private final JavaType parametersType;
+    private final JavaType itemsType;
+
     public CsvDataStorage(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        parametersType = objectMapper.getTypeFactory().constructMapType(Map.class, String.class, String.class);
+        itemsType = objectMapper.getTypeFactory().constructCollectionType(List.class, DataItem.class);
     }
 
     @Override
@@ -43,7 +48,7 @@ public class CsvDataStorage implements IDataStorage {
         }
 
         CSVFormat format = CSVFormat.RFC4180.builder().setHeader(HEADERS.toArray(String[]::new)).setSkipHeaderRecord(append).get();
-        StringBuffer buffer = new StringBuffer();
+        StringBuilder buffer = new StringBuilder();
         try (CSVPrinter printer = new CSVPrinter(buffer, format)) {
             for (DataRecord record : records) {
                 printer.printRecord(record.source(), record.fetchedAt().toString(),
@@ -51,21 +56,20 @@ public class CsvDataStorage implements IDataStorage {
                         objectMapper.writeValueAsString(record.items()));
             }
         }
-        StringBuilder sb = new StringBuilder(buffer);
-        if (append && sb.isEmpty()) {
+        if (append && buffer.isEmpty()) {
             return;
         }
         if (append && needsNewLine(path)) {
-            sb.insert(0, "\r\n");
+            buffer.insert(0, "\r\n");
         }
         Path parent = path.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
         if (append) {
-            Files.writeString(path, sb, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+            Files.writeString(path, buffer, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
         } else {
-            Files.writeString(path, sb);
+            Files.writeString(path, buffer);
         }
     }
 
@@ -86,12 +90,8 @@ public class CsvDataStorage implements IDataStorage {
                 if (!row.isConsistent()) {
                     throw new IOException("Incorrect CSV");
                 }
-                Map<String, String> parameters = objectMapper.readValue(row.get("parameters"),
-                        new TypeReference<>() {
-                        });
-                List<DataItem> items = objectMapper.readValue(row.get("items"),
-                        new TypeReference<>() {
-                        });
+                Map<String, String> parameters = objectMapper.readValue(row.get("parameters"), parametersType);
+                List<DataItem> items = objectMapper.readValue(row.get("items"), itemsType);
                 if (parameters == null || items == null) {
                     throw new IOException("CSV contains null parameters or items");
                 }

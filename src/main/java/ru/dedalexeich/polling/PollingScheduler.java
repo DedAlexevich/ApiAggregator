@@ -4,23 +4,19 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.ObjectProvider;
 import ru.dedalexeich.data.DataRecord;
-import ru.dedalexeich.storage.WriteMode;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
 
 @Service
 public class PollingScheduler {
-    public enum State { STOPPED, RUNNING, STOPPING }
-    public record Status(State state, int n, int t, List<PollingService.Task> tasks, String format, WriteMode mode) {}
-
     private final ObjectProvider<ScheduledExecutorService> pools;
     private ScheduledExecutorService executor;
     private final PollingService service;
     private final PollingSettings settings;
     private final List<ScheduledFuture<?>> futures = new ArrayList<>();
-    private PollingService.Session session;
-    private State state = State.STOPPED;
+    private PollingSession session;
+    private PollingState state = PollingState.STOPPED;
     private boolean closing;
 
     public PollingScheduler(ObjectProvider<ScheduledExecutorService> pools, PollingService service, PollingSettings settings) {
@@ -30,14 +26,14 @@ public class PollingScheduler {
         session = service.plan(settings, StartRequest.DEFAULTS);
     }
 
-    public synchronized Status start(StartRequest request) {
-        if (closing || state != State.STOPPED) {
+    public synchronized PollingStatus start(StartRequest request) {
+        if (closing || state != PollingState.STOPPED) {
             throw new IllegalStateException("Polling is already active");
         }
-        PollingService.Session next = service.plan(settings, request);
+        PollingSession next = service.plan(settings, request);
         executor = pools.getObject();
         try {
-            for (PollingService.Task task : next.tasks) {
+            for (PollingTask task : next.tasks) {
                 futures.add(executor.scheduleWithFixedDelay(() -> execute(next, task), 0, settings.t(), TimeUnit.SECONDS));
             }
         } catch (RejectedExecutionException e) {
@@ -46,13 +42,13 @@ public class PollingScheduler {
             throw e;
         }
         session = next;
-        state = State.RUNNING;
+        state = PollingState.RUNNING;
         return status();
     }
 
-    private void execute(PollingService.Session owner, PollingService.Task task) {
+    private void execute(PollingSession owner, PollingTask task) {
         synchronized (this) {
-            if (owner != session || state != State.RUNNING) {
+            if (owner != session || state != PollingState.RUNNING) {
                 return;
             }
         }
@@ -64,13 +60,13 @@ public class PollingScheduler {
         futures.clear();
     }
 
-    public Status stop() {
+    public PollingStatus stop() {
         ScheduledExecutorService stoppingPool;
         synchronized (this) {
-            if (state == State.STOPPED) {
+            if (state == PollingState.STOPPED) {
                 return status();
             }
-            state = State.STOPPING;
+            state = PollingState.STOPPING;
             cancelTimers();
             stoppingPool = executor;
             stoppingPool.shutdown();
@@ -90,7 +86,7 @@ public class PollingScheduler {
         }
         synchronized (this) {
             if (executor == stoppingPool) {
-                state = State.STOPPED;
+                state = PollingState.STOPPED;
             }
             return status();
         }
@@ -102,13 +98,13 @@ public class PollingScheduler {
         stop();
     }
 
-    public synchronized Status status() {
-        return new Status(state, settings.n(), settings.t(),
-                state == State.STOPPED ? List.of() : session.tasks, session.format, session.mode);
+    public synchronized PollingStatus status() {
+        return new PollingStatus(state, settings.n(), settings.t(),
+                state == PollingState.STOPPED ? List.of() : session.tasks, session.format, session.mode);
     }
 
     public List<DataRecord> data(String source) throws IOException {
-        PollingService.Session current;
+        PollingSession current;
         synchronized (this) { current = session; }
         return service.read(current, source);
     }

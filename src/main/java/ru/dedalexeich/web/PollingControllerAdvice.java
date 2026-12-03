@@ -11,13 +11,9 @@ import java.util.Map;
 public class PollingControllerAdvice {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    Map<String, String> invalid(IllegalArgumentException e) {
-        return Map.of("error", e.getMessage());
-    }
+    Map<String, String> invalid(IllegalArgumentException e) { return Map.of("error", e.getMessage()); }
 
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
-    Map<String, String> conflict(IllegalStateException e) {
-        return Map.of("error", e.getMessage());
-    }
+    Map<String, String> conflict(IllegalStateException e) { return Map.of("error", e.getMessage()); }
 }

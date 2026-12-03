@@ -7,7 +7,6 @@ import ru.dedalexeich.source.IDataSource;
 import ru.dedalexeich.storage.*;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 
 public class PollingService {
@@ -20,51 +19,37 @@ public class PollingService {
         this.storages = Map.copyOf(storages);
     }
 
-    public record Task(String source, Map<String,String> parameters) {}
-
-    public static final class Session {
-        final List<Task> tasks;
-        final String format;
-        final Path path;
-        final WriteMode mode;
-        private WriteMode nextWrite;
-
-        Session(List<Task> tasks, String format, Path path, WriteMode mode) {
-            this.tasks = List.copyOf(tasks);
-            this.format = format;
-            this.path = path;
-            this.mode = mode;
-            nextWrite = mode;
-        }
-    }
-
-    public Session plan(PollingSettings settings, StartRequest request) {
+    public PollingSession plan(PollingSettings settings, StartRequest request) {
         String format = request.format() == null ? settings.format() : request.format();
         if (!storages.containsKey(format) || !settings.files().containsKey(format)) {
             throw new IllegalArgumentException("Unknown format: " + format);
         }
         List<String> selected = request.sources() == null ? List.copyOf(settings.sources().keySet()) : request.sources();
         Map<String, List<Map<String, String>>> overrides = validatedOverrides(request, selected);
-        List<Task> tasks = new ArrayList<>();
+        List<PollingTask> tasks = new ArrayList<>();
         for (String name : selected) {
             if (name == null || !sources.containsKey(name)) {
                 throw new IllegalArgumentException("Unknown source: " + name);
             }
             List<Map<String, String>> sets = overrides.getOrDefault(name, settings.sources().get(name));
-            if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
-                throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
-            }
-            for (Map<String, String> params : sets) {
-                if (params == null || params.entrySet().stream().anyMatch(e ->
-                        e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
-                                || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization"))) {
-                    throw new IllegalArgumentException("Invalid query parameters for " + name);
-                }
-                tasks.add(new Task(name, Map.copyOf(params)));
-            }
+            addTasks(tasks, name, sets);
         }
-        return new Session(tasks, format, settings.files().get(format),
+        return new PollingSession(tasks, format, settings.files().get(format),
                 request.mode() == null ? settings.mode() : request.mode());
+    }
+
+    private static void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
+        if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
+            throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
+        }
+        for (Map<String, String> params : sets) {
+            if (params == null || params.entrySet().stream().anyMatch(e ->
+                    e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
+                    || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization"))) {
+                throw new IllegalArgumentException("Invalid query parameters for " + name);
+            }
+            tasks.add(new PollingTask(name, Map.copyOf(params)));
+        }
     }
 
     private static Map<String, List<Map<String, String>>> validatedOverrides(
@@ -80,7 +65,7 @@ public class PollingService {
         return overrides;
     }
 
-    public void poll(Session session, Task task) {
+    public void poll(PollingSession session, PollingTask task) {
         String result = "ERROR";
         log.info("[START] api={} parameters={}", task.source(), task.parameters());
         try {
@@ -107,7 +92,7 @@ public class PollingService {
         }
     }
 
-    public synchronized List<DataRecord> read(Session session, String source) throws IOException {
+    public synchronized List<DataRecord> read(PollingSession session, String source) throws IOException {
         if (Files.notExists(session.path)) {
             return List.of();
         }
