@@ -39,6 +39,7 @@ tasks.jacocoTestReport {
 }
 
 val testSummary = tasks.register<Sync>("testSummary") {
+    description = "Create a page with summary of tests"
     dependsOn(tasks.jacocoTestReport)
     val coverageXml = tasks.jacocoTestReport.get().reports.xml.outputLocation.get().asFile
     inputs.file(coverageXml)
@@ -46,7 +47,7 @@ val testSummary = tasks.register<Sync>("testSummary") {
     into(layout.buildDirectory.dir("reports/tests"))
     doLast {
         val factory = DocumentBuilderFactory.newInstance()
-        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        factory.setFeature("https://apache.org/xml/features/nonvalidating/load-external-dtd", false)
         val document = factory.newDocumentBuilder().parse(coverageXml)
         val lines = XPathFactory.newInstance().newXPath()
             .evaluate("/report/counter[@type='LINE']", document, XPathConstants.NODE) as Element
