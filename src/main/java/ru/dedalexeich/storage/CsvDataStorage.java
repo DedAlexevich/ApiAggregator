@@ -1,5 +1,6 @@
 package ru.dedalexeich.storage;
 
+import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.csv.CSVFormat;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+@Component("csv")
 public class CsvDataStorage implements IDataStorage {
 
     private static final List<String> HEADERS = List.of("source", "fetchedAt", "parameters", "items");

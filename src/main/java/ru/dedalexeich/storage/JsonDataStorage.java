@@ -1,5 +1,6 @@
 package ru.dedalexeich.storage;
 
+import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.dedalexeich.data.DataRecord;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+@Component("json")
 public class JsonDataStorage implements IDataStorage {
     private static final TypeReference<List<DataRecord>> RECORDS_TYPE = new TypeReference<>() {
     };
