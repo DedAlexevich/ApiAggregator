@@ -1,7 +1,6 @@
 package ru.dedalexeich.polling;
 
 import jakarta.annotation.PreDestroy;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import ru.dedalexeich.data.DataRecord;
 
@@ -14,18 +13,18 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 @Service
-public class PollingScheduler {
-    private final ObjectProvider<ScheduledExecutorService> pools;
+public class PollingScheduler implements AutoCloseable {
+    private final ScheduledExecutorService executor;
     private final PollingService service;
     private final PollingSettings settings;
     private final List<ScheduledFuture<?>> futures = new ArrayList<>();
-    private ScheduledExecutorService executor;
     private PollingSession session;
     private PollingState state = PollingState.STOPPED;
+    private int activePolls;
     private boolean closing;
 
-    public PollingScheduler(ObjectProvider<ScheduledExecutorService> pools, PollingService service, PollingSettings settings) {
-        this.pools = pools;
+    public PollingScheduler(ScheduledExecutorService executor, PollingService service, PollingSettings settings) {
+        this.executor = executor;
         this.service = service;
         this.settings = settings;
         session = service.plan(settings, StartRequest.DEFAULTS);
@@ -36,14 +35,12 @@ public class PollingScheduler {
             throw new IllegalStateException("Polling is already active");
         }
         PollingSession next = service.plan(settings, request);
-        executor = pools.getObject();
         try {
             for (PollingTask task : next.tasks) {
                 futures.add(executor.scheduleWithFixedDelay(() -> execute(next, task), 0, settings.t(), TimeUnit.SECONDS));
             }
         } catch (RejectedExecutionException e) {
             cancelTimers();
-            executor.shutdown();
             throw e;
         }
         session = next;
@@ -56,8 +53,18 @@ public class PollingScheduler {
             if (owner != session || state != PollingState.RUNNING) {
                 return;
             }
+            activePolls++;
         }
-        service.poll(owner, task);
+        try {
+            service.poll(owner, task);
+        } finally {
+            synchronized (this) {
+                activePolls--;
+                if (activePolls == 0) {
+                    notifyAll();
+                }
+            }
+        }
     }
 
     private void cancelTimers() {
@@ -65,40 +72,35 @@ public class PollingScheduler {
         futures.clear();
     }
 
-    public PollingStatus stop() {
-        ScheduledExecutorService stoppingPool;
-        synchronized (this) {
-            if (state == PollingState.STOPPED) {
-                return status();
-            }
+    public synchronized PollingStatus stop() {
+        if (state == PollingState.STOPPED) {
+            return status();
+        }
+        PollingSession stoppingSession = session;
+        if (state == PollingState.RUNNING) {
             state = PollingState.STOPPING;
             cancelTimers();
-            stoppingPool = executor;
-            stoppingPool.shutdown();
         }
 
         boolean interrupted = false;
-        boolean terminated = false;
-        while (!terminated) {
+        while (session == stoppingSession && activePolls > 0) {
             try {
-                terminated = stoppingPool.awaitTermination(1, TimeUnit.DAYS);
+                wait();
             } catch (InterruptedException e) {
                 interrupted = true;
             }
         }
+        if (session == stoppingSession) {
+            state = PollingState.STOPPED;
+        }
         if (interrupted) {
             Thread.currentThread().interrupt();
         }
-        synchronized (this) {
-            if (executor == stoppingPool) {
-                state = PollingState.STOPPED;
-            }
-            return status();
-        }
+        return status();
     }
 
-    @PreDestroy
-    void close() {
+    @Override
+    public void close() {
         synchronized (this) {
             closing = true;
         }

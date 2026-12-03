@@ -1,8 +1,11 @@
 package ru.dedalexeich;
 
 import org.junit.jupiter.api.Test;
-import ru.dedalexeich.polling.PollingSettings;
-import ru.dedalexeich.storage.WriteMode;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import ru.dedalexeich.polling.*;
+import ru.dedalexeich.storage.*;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -13,8 +16,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class PollingSessionTest {
     @Test
@@ -34,11 +36,11 @@ class PollingSessionTest {
     }
 
     @Test
-    void springOwnedPoolTerminatesAfterClose() throws ExecutionException, InterruptedException, TimeoutException {
-        PollingSettings settings = new PollingSettings(1, 1, "json", WriteMode.APPEND,
-                Map.of("json", Path.of("data.json")), Map.of());
-        ScheduledExecutorService pool = new AppConfiguration().pollingExecutor(settings);
-        try (pool) {
+    void springClosesPoolWhenContextCloses() throws ExecutionException, InterruptedException, TimeoutException {
+        ScheduledExecutorService pool;
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(Main.class)
+                .web(WebApplicationType.NONE).run()) {
+            pool = context.getBean(ScheduledExecutorService.class);
             assertTrue(pool.submit(() -> true).get(2, TimeUnit.SECONDS));
         }
         assertTrue(pool.isTerminated());

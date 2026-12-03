@@ -1,10 +1,8 @@
 package ru.dedalexeich;
 
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Scope;
 import ru.dedalexeich.net.ApiHttpClient;
 import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.polling.PollingService;
@@ -21,10 +19,10 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
-@Configuration(proxyBeanMethods = false)
+@Configuration
 @EnableConfigurationProperties(PollingSettings.class)
 public class AppConfiguration {
-    @Bean(destroyMethod = "close")
+    @Bean
     HttpClient httpClient() {
         return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
@@ -35,7 +33,6 @@ public class AppConfiguration {
     }
 
     @Bean
-    @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
     ScheduledExecutorService pollingExecutor(PollingSettings settings) {
         ScheduledThreadPoolExecutor pool = new ScheduledThreadPoolExecutor(settings.n(),
                 Thread.ofPlatform().name("poll-", 0).factory());

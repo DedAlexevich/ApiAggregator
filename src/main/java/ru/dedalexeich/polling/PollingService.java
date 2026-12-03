@@ -4,7 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.source.IDataSource;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.storage.IDataStorage;
+import ru.dedalexeich.storage.WriteMode;
+
 import java.io.IOException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
@@ -13,11 +15,38 @@ import java.util.*;
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);
     private final Map<String, IDataSource> sources;
-    private final Map<String,IDataStorage> storages;
+    private final Map<String, IDataStorage> storages;
 
-    public PollingService(Map<String, IDataSource> sources, Map<String,IDataStorage> storages) {
+    public PollingService(Map<String, IDataSource> sources, Map<String, IDataStorage> storages) {
         this.sources = Map.copyOf(sources);
         this.storages = Map.copyOf(storages);
+    }
+
+    private static void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
+        if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
+            throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
+        }
+        for (Map<String, String> params : sets) {
+            if (params == null || params.entrySet().stream().anyMatch(e ->
+                    e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
+                            || e.getKey().equalsIgnoreCase("access_key")
+                            || e.getKey().equalsIgnoreCase("authorization"))) {
+                throw new IllegalArgumentException("Invalid query parameters for " + name);
+            }
+            tasks.add(new PollingTask(name, Map.copyOf(params)));
+        }
+    }
+
+    private static Map<String, List<Map<String, String>>> validatedOverrides(StartRequest request, List<String> selected) {
+        Set<String> selectedNames = new HashSet<>(selected);
+        if (selectedNames.isEmpty() || selectedNames.size() != selected.size()) {
+            throw new IllegalArgumentException("Expected a nonempty list of distinct sources");
+        }
+        Map<String, List<Map<String, String>>> overrides = request.parameters() == null ? Map.of() : request.parameters();
+        if (!selectedNames.containsAll(overrides.keySet())) {
+            throw new IllegalArgumentException("Parameters supplied for unselected sources");
+        }
+        return overrides;
     }
 
     public PollingSession plan(PollingSettings settings, StartRequest request) {
@@ -37,33 +66,6 @@ public class PollingService {
         }
         return new PollingSession(tasks, format, settings.files().get(format),
                 request.mode() == null ? settings.mode() : request.mode());
-    }
-
-    private static void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
-        if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
-            throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
-        }
-        for (Map<String, String> params : sets) {
-            if (params == null || params.entrySet().stream().anyMatch(e ->
-                    e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
-                            || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization"))) {
-                throw new IllegalArgumentException("Invalid query parameters for " + name);
-            }
-            tasks.add(new PollingTask(name, Map.copyOf(params)));
-        }
-    }
-
-    private static Map<String, List<Map<String, String>>> validatedOverrides(
-            StartRequest request, List<String> selected) {
-        Set<String> selectedNames = new HashSet<>(selected);
-        if (selectedNames.isEmpty() || selectedNames.size() != selected.size()) {
-            throw new IllegalArgumentException("Expected a nonempty list of distinct sources");
-        }
-        Map<String, List<Map<String, String>>> overrides = request.parameters() == null ? Map.of() : request.parameters();
-        if (!selectedNames.containsAll(overrides.keySet())) {
-            throw new IllegalArgumentException("Parameters supplied for unselected sources");
-        }
-        return overrides;
     }
 
     public void poll(PollingSession session, PollingTask task) {
