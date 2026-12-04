@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import ru.dedalexeich.data.DataRecord;
 import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.source.AutoDevSource;
 import ru.dedalexeich.source.ExchangeRatesSource;
+import ru.dedalexeich.source.IDataSource;
 import ru.dedalexeich.source.OpenMeteoMarineSource;
 import ru.dedalexeich.utils.ApiKeys;
 
@@ -16,6 +20,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -24,6 +30,19 @@ class CoreTest {
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final ApiKeys keys = mock(ApiKeys.class);
     private final IHttpGetter http = mock(IHttpGetter.class);
+
+    static Stream<Arguments> invalidResponses() {
+        Function<CoreTest, IDataSource> marine = test -> new OpenMeteoMarineSource(test.http, test.mapper);
+        Function<CoreTest, IDataSource> car = test -> new AutoDevSource(test.http, test.mapper, test.keys);
+        Function<CoreTest, IDataSource> rates = test -> new ExchangeRatesSource(test.http, test.mapper, test.keys);
+        return Stream.of(
+                Arguments.of("misaligned marine arrays", marine,
+                        """
+                                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                                """),
+                Arguments.of("car without VIN", car, "{\"data\":[{}]}"),
+                Arguments.of("exchange API error", rates, "{\"success\":false,\"error\":{\"code\":101}}"));
+    }
 
     @Test
     void readsOptionalKeyFileOnce(@TempDir Path directory) throws IOException {
@@ -40,7 +59,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsMarineForecast() throws IOException, InterruptedException {
+    void mapsMarineForecast() throws Exception {
         when(http.get(any(), anyMap())).thenReturn(PollingWebTest.RESPONSE);
         DataRecord marine = new OpenMeteoMarineSource(http, mapper).fetch(Map.of("hourly", "wave_height"));
         assertEquals(2, marine.items().size());
@@ -48,7 +67,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsCarAndSendsBearerHeader() throws IOException, InterruptedException {
+    void mapsCarAndSendsBearerHeader() throws Exception {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"data":[{"vehicle":{"vin":"vin123","make":"Toyota"},"retailListing":{"price":100}}]}
@@ -61,7 +80,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsExchangeRateWithoutSavingKey() throws IOException, InterruptedException {
+    void mapsExchangeRateWithoutSavingKey() throws Exception {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
@@ -71,25 +90,14 @@ class CoreTest {
         assertFalse(rates.parameters().containsKey("access_key"));
     }
 
-    @Test
-    void rejectsMisalignedMarineArrays() throws IOException, InterruptedException {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
-        assertThrows(IOException.class, () -> new OpenMeteoMarineSource(http, mapper).fetch(Map.of()));
-    }
-
-    @Test
-    void rejectsCarWithoutVin() throws IOException, InterruptedException {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidResponses")
+    void rejectsInvalidResponse(String scenario, Function<CoreTest, IDataSource> createSource, String response)
+            throws IOException, InterruptedException {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
-        when(http.get(any(), anyMap())).thenReturn("{\"data\":[{}]}");
-        assertThrows(IOException.class, () -> new AutoDevSource(http, mapper, keys).fetch(Map.of()));
-    }
-
-    @Test
-    void rejectsExchangeErrorResponse() throws IOException, InterruptedException {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
-        when(http.get(any(), anyMap())).thenReturn("{\"success\":false,\"error\":{\"code\":101}}");
-        assertThrows(IOException.class, () -> new ExchangeRatesSource(http, mapper, keys).fetch(Map.of()));
+        when(http.get(any(), anyMap())).thenReturn(response);
+        IDataSource source = createSource.apply(this);
+        assertThrows(IOException.class, () -> source.fetch(Map.of()));
     }
 }
