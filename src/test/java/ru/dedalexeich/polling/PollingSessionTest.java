@@ -1,12 +1,10 @@
-package ru.dedalexeich;
+package ru.dedalexeich.polling;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-import ru.dedalexeich.polling.PollingScheduler;
-import ru.dedalexeich.polling.PollingSettings;
-import ru.dedalexeich.polling.StartRequest;
+import ru.dedalexeich.Main;
 import ru.dedalexeich.storage.WriteMode;
 
 import java.nio.file.Path;
