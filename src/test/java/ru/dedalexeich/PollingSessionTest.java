@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-import ru.dedalexeich.polling.*;
-import ru.dedalexeich.storage.*;
+import ru.dedalexeich.polling.PollingSettings;
+import ru.dedalexeich.storage.WriteMode;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -16,7 +16,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PollingSessionTest {
     @Test

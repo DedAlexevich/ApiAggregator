@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);
@@ -38,7 +39,7 @@ public class PollingService {
     }
 
     private static Map<String, List<Map<String, String>>> validatedOverrides(StartRequest request, List<String> selected) {
-        Set<String> selectedNames = new HashSet<>(selected);
+        Set<String> selectedNames = selected.stream().collect(Collectors.toUnmodifiableSet());
         if (selectedNames.isEmpty() || selectedNames.size() != selected.size()) {
             throw new IllegalArgumentException("Expected a nonempty list of distinct sources");
         }
