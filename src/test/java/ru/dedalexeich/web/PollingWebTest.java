@@ -135,7 +135,7 @@ class PollingWebTest {
         CountDownLatch entered = new CountDownLatch(2);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
-        when(http.get(any(), anyMap())).thenAnswer(inv -> {
+        when(http.get(any(), anyMap())).thenAnswer(_ -> {
             calls.incrementAndGet();
             entered.countDown();
             if (!release.await(8, SECONDS)) {
@@ -172,7 +172,7 @@ class PollingWebTest {
         AtomicLong gap = new AtomicLong();
         CountDownLatch firstStarted = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
-        when(http.get(any(), anyMap())).thenAnswer(inv -> {
+        when(http.get(any(), anyMap())).thenAnswer(_ -> {
             if (calls.incrementAndGet() == 1) {
                 firstStarted.countDown();
                 if (!releaseFirst.await(5, SECONDS)) {
