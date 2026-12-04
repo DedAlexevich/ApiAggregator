@@ -7,7 +7,7 @@ spring:
       accept-case-insensitive-enums: true
 polling:
   n: 2
-  t: 60
+  t: 0
   format: json
   mode: APPEND
   files:

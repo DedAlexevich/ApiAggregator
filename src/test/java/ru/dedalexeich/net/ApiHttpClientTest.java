@@ -1,7 +1,6 @@
-package ru.dedalexeich;
+package ru.dedalexeich.net;
 
 import org.junit.jupiter.api.Test;
-import ru.dedalexeich.net.ApiHttpClient;
 
 import java.io.IOException;
 import java.net.URI;

@@ -4,8 +4,9 @@ import org.springframework.stereotype.Service;
 import ru.dedalexeich.data.DataRecord;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -16,7 +17,7 @@ public class PollingScheduler implements AutoCloseable {
     private final ScheduledExecutorService executor;
     private final PollingService service;
     private final PollingSettings settings;
-    private final List<ScheduledFuture<?>> futures = new ArrayList<>();
+    private final Map<PollingTask, ScheduledFuture<?>> futures = new IdentityHashMap<>();
     private PollingSession session;
     private PollingState state = PollingState.STOPPED;
     private int activePolls;
@@ -36,7 +37,7 @@ public class PollingScheduler implements AutoCloseable {
         PollingSession next = service.plan(settings, request);
         try {
             for (PollingTask task : next.tasks) {
-                futures.add(executor.scheduleWithFixedDelay(() -> execute(next, task), 0, settings.t(), TimeUnit.SECONDS));
+                schedule(next, task, 0);
             }
         } catch (RejectedExecutionException e) {
             cancelTimers();
@@ -45,6 +46,10 @@ public class PollingScheduler implements AutoCloseable {
         session = next;
         state = PollingState.RUNNING;
         return status();
+    }
+
+    private void schedule(PollingSession owner, PollingTask task, int delaySeconds) {
+        futures.put(task, executor.schedule(() -> execute(owner, task), delaySeconds, TimeUnit.SECONDS));
     }
 
     private void execute(PollingSession owner, PollingTask task) {
@@ -56,6 +61,11 @@ public class PollingScheduler implements AutoCloseable {
         }
         try {
             service.poll(owner, task);
+            synchronized (this) {
+                if (owner == session && state == PollingState.RUNNING && !closing) {
+                    schedule(owner, task, owner.delay);
+                }
+            }
         } finally {
             synchronized (this) {
                 activePolls--;
@@ -67,7 +77,7 @@ public class PollingScheduler implements AutoCloseable {
     }
 
     private void cancelTimers() {
-        futures.forEach(future -> future.cancel(false));
+        futures.values().forEach(future -> future.cancel(false));
         futures.clear();
     }
 
@@ -107,7 +117,7 @@ public class PollingScheduler implements AutoCloseable {
     }
 
     public synchronized PollingStatus status() {
-        return new PollingStatus(state, settings.n(), settings.t(),
+        return new PollingStatus(state, settings.n(), session.delay,
                 state == PollingState.STOPPED ? List.of() : session.tasks, session.format, session.mode);
     }
 

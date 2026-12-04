@@ -12,13 +12,13 @@ import java.util.Map;
 public record PollingSettings(int n, int t, String format, WriteMode mode,
                               Map<String, Path> files, Map<String, List<Map<String, String>>> sources) {
     public PollingSettings {
-        if (n < 1 || t < 1) {
-            throw new IllegalArgumentException("n and t must be positive");
+        if (n < 1 || t < 0) {
+            throw new IllegalArgumentException("n must be positive and t must be non-negative");
         }
         files = Map.copyOf(files);
-        Map<String, List<Map<String, String>>> uniqueSources = new LinkedHashMap<>();
-        sources.forEach((name, sets) -> uniqueSources.put(name,
-                sets.stream().map(Map::copyOf).distinct().toList()));
-        sources = Map.copyOf(uniqueSources);
+        Map<String, List<Map<String, String>>> copiedSources = new LinkedHashMap<>();
+        sources.forEach((name, sets) -> copiedSources.put(name,
+                sets.stream().map(Map::copyOf).toList()));
+        sources = Map.copyOf(copiedSources);
     }
 }
