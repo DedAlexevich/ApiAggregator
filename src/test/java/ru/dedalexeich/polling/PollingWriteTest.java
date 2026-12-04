@@ -1,4 +1,4 @@
-package ru.dedalexeich;
+package ru.dedalexeich.polling;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -6,7 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ru.dedalexeich.data.DataRecord;
-import ru.dedalexeich.polling.*;
 import ru.dedalexeich.source.IDataSource;
 import ru.dedalexeich.storage.JsonDataStorage;
 import ru.dedalexeich.storage.WriteMode;
@@ -32,7 +31,7 @@ class PollingWriteTest {
     private PollingSettings settings;
 
     @BeforeEach
-    void prepareExistingFile() throws IOException, InterruptedException {
+    void prepareExistingFile() throws Exception {
         JsonDataStorage storage = new JsonDataStorage(new ObjectMapper().registerModule(new JavaTimeModule()));
         Path file = directory.resolve("saved.json");
         storage.write(file, List.of(old), WriteMode.OVERWRITE);
@@ -43,7 +42,7 @@ class PollingWriteTest {
     }
 
     @Test
-    void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws IOException, InterruptedException {
+    void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws Exception {
         when(source.fetch(task.parameters())).thenThrow(new IOException("offline")).thenReturn(current);
         PollingSession session = service.plan(settings, StartRequest.DEFAULTS);
         service.poll(session, task);
@@ -64,7 +63,7 @@ class PollingWriteTest {
     void newAppendSessionPreservesPreviousSession() throws IOException {
         PollingSession first = service.plan(settings, StartRequest.DEFAULTS);
         service.poll(first, task);
-        PollingSession second = service.plan(settings, new StartRequest(null, null, null, WriteMode.APPEND));
+        PollingSession second = service.plan(settings, new StartRequest(null, null, null, WriteMode.APPEND, null));
         service.poll(second, task);
         assertEquals(List.of(current, current), service.read(second, null));
     }

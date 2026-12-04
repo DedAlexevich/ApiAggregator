@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);
@@ -24,22 +23,22 @@ public class PollingService {
     }
 
     private static void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
-        if (sets == null || sets.isEmpty() || new HashSet<>(sets).size() != sets.size()) {
-            throw new IllegalArgumentException("Expected distinct parameter sets for " + name);
+        if (sets == null || sets.isEmpty()) {
+            throw new IllegalArgumentException("Expected parameter sets for " + name);
         }
         for (Map<String, String> params : sets) {
             if (params == null || params.entrySet().stream().anyMatch(e ->
                     e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()
-                            || e.getKey().equalsIgnoreCase("access_key")
-                            || e.getKey().equalsIgnoreCase("authorization"))) {
+                            || e.getKey().equalsIgnoreCase("access_key") || e.getKey().equalsIgnoreCase("authorization"))) {
                 throw new IllegalArgumentException("Invalid query parameters for " + name);
             }
             tasks.add(new PollingTask(name, Map.copyOf(params)));
         }
     }
 
-    private static Map<String, List<Map<String, String>>> validatedOverrides(StartRequest request, List<String> selected) {
-        Set<String> selectedNames = selected.stream().collect(Collectors.toUnmodifiableSet());
+    private static Map<String, List<Map<String, String>>> validatedOverrides(
+            StartRequest request, List<String> selected) {
+        Set<String> selectedNames = new HashSet<>(selected);
         if (selectedNames.isEmpty() || selectedNames.size() != selected.size()) {
             throw new IllegalArgumentException("Expected a nonempty list of distinct sources");
         }
@@ -51,6 +50,10 @@ public class PollingService {
     }
 
     public PollingSession plan(PollingSettings settings, StartRequest request) {
+        int delay = request.t() == null ? settings.t() : request.t();
+        if (delay < 0) {
+            throw new IllegalArgumentException("t must be non-negative");
+        }
         String format = request.format() == null ? settings.format() : request.format();
         if (!storages.containsKey(format) || !settings.files().containsKey(format)) {
             throw new IllegalArgumentException("Unknown format: " + format);
@@ -65,7 +68,7 @@ public class PollingService {
             List<Map<String, String>> sets = overrides.getOrDefault(name, settings.sources().get(name));
             addTasks(tasks, name, sets);
         }
-        return new PollingSession(tasks, format, settings.files().get(format),
+        return new PollingSession(delay == 0 ? tasks : tasks.stream().distinct().toList(), delay, format, settings.files().get(format),
                 request.mode() == null ? settings.mode() : request.mode());
     }
 

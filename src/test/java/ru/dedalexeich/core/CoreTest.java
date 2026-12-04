@@ -1,4 +1,4 @@
-package ru.dedalexeich;
+package ru.dedalexeich.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import ru.dedalexeich.data.DataRecord;
+import ru.dedalexeich.fixtures.MarineResponses;
 import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.source.AutoDevSource;
 import ru.dedalexeich.source.ExchangeRatesSource;
@@ -60,7 +61,7 @@ class CoreTest {
 
     @Test
     void mapsMarineForecast() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(PollingWebTest.RESPONSE);
+        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
         DataRecord marine = new OpenMeteoMarineSource(http, mapper).fetch(Map.of("hourly", "wave_height"));
         assertEquals(2, marine.items().size());
         assertEquals("2", marine.items().getLast().attributes().get("waveHeight"));
