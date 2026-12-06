@@ -34,6 +34,13 @@ public class AutoDevSource implements IDataSource {
     }
 
     @Override
+    public void validateParameters(Map<String, String> parameters) {
+        if (parameters.containsKey("limit") && Integer.parseInt(parameters.get("limit")) < 1) {
+            throw new IllegalArgumentException("limit must be a positive integer");
+        }
+    }
+
+    @Override
     public String getName() {
         return NAME;
     }
@@ -44,7 +51,7 @@ public class AutoDevSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
+        return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {

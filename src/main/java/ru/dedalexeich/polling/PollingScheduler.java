@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class PollingScheduler implements AutoCloseable {
     private final ScheduledExecutorService executor;
+    private final PollingPlanner planner;
     private final PollingService service;
     private final PollingSettings settings;
     private final Map<PollingTask, ScheduledFuture<?>> futures = new IdentityHashMap<>();
@@ -23,18 +24,19 @@ public class PollingScheduler implements AutoCloseable {
     private int activePolls;
     private boolean closing;
 
-    public PollingScheduler(ScheduledExecutorService executor, PollingService service, PollingSettings settings) {
+    public PollingScheduler(ScheduledExecutorService executor, PollingService service, PollingSettings settings, PollingPlanner planner) {
+        this.planner = planner;
         this.executor = executor;
         this.service = service;
         this.settings = settings;
-        session = service.plan(settings, StartRequest.DEFAULTS);
+        session = planner.plan(settings, StartRequest.DEFAULTS);
     }
 
     public synchronized PollingStatus start(StartRequest request) {
         if (closing || state != PollingState.STOPPED) {
             throw new IllegalStateException("Polling is already active");
         }
-        PollingSession next = service.plan(settings, request);
+        PollingSession next = planner.plan(settings, request);
         try {
             for (PollingTask task : next.tasks) {
                 schedule(next, task, 0);

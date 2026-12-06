@@ -8,5 +8,7 @@ import java.util.Map;
 public interface IDataSource {
     String getName();
 
+    void validateParameters(Map<String, String> parameters);
+
     DataRecord fetch(Map<String, String> parameters) throws IOException, InterruptedException;
 }

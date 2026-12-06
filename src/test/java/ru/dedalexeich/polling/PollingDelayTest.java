@@ -23,10 +23,11 @@ class PollingDelayTest {
         PollingTask task = new PollingTask("meteo", Map.of());
         PollingSession session = new PollingSession(List.of(task), delay, "json", settings.files().get("json"), settings.mode());
         PollingService service = mock(PollingService.class);
-        when(service.plan(settings, StartRequest.DEFAULTS)).thenReturn(session);
+        PollingPlanner planner = mock(PollingPlanner.class);
+        when(planner.plan(settings, StartRequest.DEFAULTS)).thenReturn(session);
         ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
         doReturn(mock(ScheduledFuture.class)).when(executor).schedule(any(Runnable.class), anyLong(), eq(TimeUnit.SECONDS));
-        PollingScheduler scheduler = new PollingScheduler(executor, service, settings);
+        PollingScheduler scheduler = new PollingScheduler(executor, service, settings, planner);
         scheduler.start(StartRequest.DEFAULTS);
         ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
         verify(executor).schedule(action.capture(), eq(0L), eq(TimeUnit.SECONDS));
