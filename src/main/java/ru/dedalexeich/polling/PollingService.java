@@ -10,7 +10,8 @@ import ru.dedalexeich.storage.WriteMode;
 import java.io.IOException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);

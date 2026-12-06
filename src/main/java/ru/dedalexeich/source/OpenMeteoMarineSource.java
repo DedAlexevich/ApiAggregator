@@ -10,13 +10,9 @@ import ru.dedalexeich.net.QueryUriBuilder;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.net.URI;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Component(OpenMeteoMarineSource.NAME)
 public class OpenMeteoMarineSource implements IDataSource {
@@ -34,6 +30,16 @@ public class OpenMeteoMarineSource implements IDataSource {
         this.objectMapper = objectMapper;
     }
 
+    private static void validateCoordinate(String value, String name, int maximum) {
+        if (value == null) {
+            throw new IllegalArgumentException("Missing " + name);
+        }
+        BigDecimal coordinate = new BigDecimal(value);
+        if (coordinate.abs().compareTo(BigDecimal.valueOf(maximum)) > 0) {
+            throw new IllegalArgumentException(name + " is outside the allowed range");
+        }
+    }
+
     @Override
     public void validateParameters(Map<String, String> parameters) {
         validateCoordinate(parameters.get("latitude"), "latitude", 90);
@@ -47,16 +53,6 @@ public class OpenMeteoMarineSource implements IDataSource {
             if (days < 0 || days > 16) {
                 throw new IllegalArgumentException("forecast_days must be between 0 and 16");
             }
-        }
-    }
-
-    private static void validateCoordinate(String value, String name, int maximum) {
-        if (value == null) {
-            throw new IllegalArgumentException("Missing " + name);
-        }
-        BigDecimal coordinate = new BigDecimal(value);
-        if (coordinate.abs().compareTo(BigDecimal.valueOf(maximum)) > 0) {
-            throw new IllegalArgumentException(name + " is outside the allowed range");
         }
     }
 
