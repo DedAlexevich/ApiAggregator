@@ -6,8 +6,8 @@ spring:
     mapper:
       accept-case-insensitive-enums: true
 polling:
-  n: 2
-  t: 0
+  n: 10
+  t: 3
   format: json
   mode: APPEND
   files:
