@@ -66,20 +66,29 @@ class PollingWebTest {
     @ValueSource(strings = {"{\"format\":\"xml\"}", "{\"mode\":\"bad\"}", "{\"sources\":[]}",
             "{\"sources\":[\"bad\"]}", "{\"sources\":[\"meteo\",\"meteo\"]}",
             "{\"t\":-1}", "{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}",
-            "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}", "{\"unknown\":1}"})
+            "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}", "{\"unknown\":1}",
+            "{\"t\":-0.5}",
+            "{\"t\":2147483647.01}",
+            "{\"parameters\":{\"meteo\":[{\"latitude\":\"abc\",\"longitude\":\"1\",\"hourly\":\"wave_height\"}]}}",
+            "{\"parameters\":{\"meteo\":[{\"latitude\":\"1\",\"longitude\":\"181\",\"hourly\":\"wave_height\"}]}}",
+            "{\"parameters\":{\"meteo\":[{}]}}",
+            "{\"parameters\":{\"auto\":[{\"limit\":\"-1\"}]}}",
+            "{\"parameters\":{\"exchange\":[{\"symbols\":\"USD,\"}]}}"})
     void rejectsInvalidStartRequest(String invalid) throws Exception {
         mvc.perform(post("/polling/start").contentType("application/json").content(invalid))
                 .andExpect(status().isBadRequest());
+        verifyNoInteractions(http);
+        assertEquals(PollingState.STOPPED, scheduler.status().state());
     }
 
     @ParameterizedTest
-    @CsvSource({"0,2", "10,1"})
-    void schedulesIdenticalRequestsUsingSessionDelay(int delay, int expectedTasks) throws Exception {
+    @CsvSource({"0,0,2", "10,10,1", "0.001,1,1", "1.01,2,1", "2.0,2,1"})
+    void schedulesIdenticalRequestsUsingSessionDelay(String requested, int delay, int expectedTasks) throws Exception {
         when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
         String body = """
-                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2"},
-                 {"longitude":"2","latitude":"1"}]},"t":%d}
-                """.formatted(delay);
+                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},
+                 {"hourly":"wave_height","longitude":"2","latitude":"1"}]},"t":%s}
+                """.formatted(requested);
         mvc.perform(post("/polling/start").contentType("application/json").content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.t").value(delay))
@@ -116,7 +125,7 @@ class PollingWebTest {
     void startsAgainWithTheSameExecutorAfterStop() throws Exception {
         when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
         String request = """
-                {"sources":["meteo"],"parameters":{"meteo":[{"hourly":"wave_height"}]}}
+                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"}]}}
                 """;
         mvc.perform(post("/polling/start").contentType("application/json").content(request))
                 .andExpect(status().isOk());
@@ -144,7 +153,7 @@ class PollingWebTest {
             return MarineResponses.FORECAST;
         });
         String body = """
-                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1"},{"latitude":"2"},{"latitude":"3"}]},
+                {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},{"latitude":"2","longitude":"2","hourly":"wave_height"},{"latitude":"3","longitude":"2","hourly":"wave_height"}]},
                  "format":"csv","mode":"overwrite"}
                 """;
         try {
@@ -186,7 +195,7 @@ class PollingWebTest {
         });
         try {
             mvc.perform(post("/polling/start").contentType("application/json").content("""
-                    {"sources":["meteo"],"parameters":{"meteo":[{"hourly":"wave_height"}]},"mode":"overwrite"}
+                    {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"}]},"mode":"overwrite"}
                     """)).andExpect(status().isOk());
             assertTrue(firstStarted.await(5, SECONDS));
         } finally {

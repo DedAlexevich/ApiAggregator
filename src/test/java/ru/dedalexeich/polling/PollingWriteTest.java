@@ -27,6 +27,7 @@ class PollingWriteTest {
     private final DataRecord old = new DataRecord("old", Instant.EPOCH, Map.of(), List.of());
     @TempDir
     Path directory;
+    private PollingPlanner planner;
     private PollingService service;
     private PollingSettings settings;
 
@@ -35,6 +36,7 @@ class PollingWriteTest {
         JsonDataStorage storage = new JsonDataStorage(new ObjectMapper().registerModule(new JavaTimeModule()));
         Path file = directory.resolve("saved.json");
         storage.write(file, List.of(old), WriteMode.OVERWRITE);
+        planner = new PollingPlanner(Map.of("meteo", source), Map.of("json", storage));
         service = new PollingService(Map.of("meteo", source), Map.of("json", storage));
         settings = new PollingSettings(1, 1, "json", WriteMode.OVERWRITE,
                 Map.of("json", file), Map.of("meteo", List.of(Map.of())));
@@ -44,7 +46,7 @@ class PollingWriteTest {
     @Test
     void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws Exception {
         when(source.fetch(task.parameters())).thenThrow(new IOException("offline")).thenReturn(current);
-        PollingSession session = service.plan(settings, StartRequest.DEFAULTS);
+        PollingSession session = planner.plan(settings, StartRequest.DEFAULTS);
         service.poll(session, task);
         assertEquals(List.of(old), service.read(session, null));
         service.poll(session, task);
@@ -53,7 +55,7 @@ class PollingWriteTest {
 
     @Test
     void laterSuccessInOverwriteSessionAppends() throws IOException {
-        PollingSession session = service.plan(settings, StartRequest.DEFAULTS);
+        PollingSession session = planner.plan(settings, StartRequest.DEFAULTS);
         service.poll(session, task);
         service.poll(session, task);
         assertEquals(List.of(current, current), service.read(session, null));
@@ -61,9 +63,9 @@ class PollingWriteTest {
 
     @Test
     void newAppendSessionPreservesPreviousSession() throws IOException {
-        PollingSession first = service.plan(settings, StartRequest.DEFAULTS);
+        PollingSession first = planner.plan(settings, StartRequest.DEFAULTS);
         service.poll(first, task);
-        PollingSession second = service.plan(settings, new StartRequest(null, null, null, WriteMode.APPEND, null));
+        PollingSession second = planner.plan(settings, new StartRequest(null, null, null, WriteMode.APPEND, null));
         service.poll(second, task);
         assertEquals(List.of(current, current), service.read(second, null));
     }

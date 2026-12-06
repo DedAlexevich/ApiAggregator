@@ -9,6 +9,8 @@ import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.net.QueryUriBuilder;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.Arrays;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,12 +24,40 @@ public class OpenMeteoMarineSource implements IDataSource {
     static final String NAME = "meteo";
     private static final String URL = "https://marine-api.open-meteo.com/v1/marine";
 
+    private static final List<String> HOURLY_FIELDS = List.of("wave_height", "wave_period", "wave_direction", "sea_surface_temperature");
+
     private final IHttpGetter httpClient;
     private final ObjectMapper objectMapper;
 
     public OpenMeteoMarineSource(IHttpGetter httpClient, ObjectMapper objectMapper) {
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public void validateParameters(Map<String, String> parameters) {
+        validateCoordinate(parameters.get("latitude"), "latitude", 90);
+        validateCoordinate(parameters.get("longitude"), "longitude", 180);
+        String hourly = parameters.get("hourly");
+        if (hourly == null || Arrays.stream(hourly.split(",", -1)).anyMatch(field -> !HOURLY_FIELDS.contains(field))) {
+            throw new IllegalArgumentException("hourly must contain supported marine forecast fields");
+        }
+        if (parameters.containsKey("forecast_days")) {
+            int days = Integer.parseInt(parameters.get("forecast_days"));
+            if (days < 0 || days > 16) {
+                throw new IllegalArgumentException("forecast_days must be between 0 and 16");
+            }
+        }
+    }
+
+    private static void validateCoordinate(String value, String name, int maximum) {
+        if (value == null) {
+            throw new IllegalArgumentException("Missing " + name);
+        }
+        BigDecimal coordinate = new BigDecimal(value);
+        if (coordinate.abs().compareTo(BigDecimal.valueOf(maximum)) > 0) {
+            throw new IllegalArgumentException(name + " is outside the allowed range");
+        }
     }
 
     @Override
@@ -41,7 +71,7 @@ public class OpenMeteoMarineSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
+        return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
@@ -71,7 +101,7 @@ public class OpenMeteoMarineSource implements IDataSource {
         }
 
         boolean any = false;
-        for (String name : List.of("wave_height", "wave_period", "wave_direction", "sea_surface_temperature")) {
+        for (String name : HOURLY_FIELDS) {
             JsonNode values = hourly.path(name);
             if (!values.isMissingNode() && (!values.isArray() || values.size() != times.size())) {
                 throw new IOException("Hourly array does not match hourly.time: " + name);

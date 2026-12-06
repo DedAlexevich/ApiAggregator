@@ -34,6 +34,14 @@ public class ExchangeRatesSource implements IDataSource {
     }
 
     @Override
+    public void validateParameters(Map<String, String> parameters) {
+        String symbols = parameters.get("symbols");
+        if (symbols != null && !symbols.matches("[A-Za-z]{3}(,[A-Za-z]{3})*")) {
+            throw new IllegalArgumentException("symbols must contain comma-separated three-letter currency codes");
+        }
+    }
+
+    @Override
     public String getName() {
         return NAME;
     }
@@ -44,7 +52,7 @@ public class ExchangeRatesSource implements IDataSource {
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
-        return new DataRecord(getName(), Instant.now(), Map.copyOf(parameters), items);
+        return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
     private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
