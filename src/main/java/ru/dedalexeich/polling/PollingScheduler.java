@@ -121,8 +121,7 @@ public class PollingScheduler implements AutoCloseable {
     }
 
     public synchronized PollingStatus status() {
-        return new PollingStatus(state, settings.n(), session.delay,
-                state == PollingState.STOPPED ? List.of() : session.tasks, session.format, session.mode);
+        return new PollingStatus(state, settings.n(), session.delay, state == PollingState.STOPPED ? List.of() : session.tasks, session.format, session.mode);
     }
 
     public List<DataRecord> data(String source) throws IOException {
