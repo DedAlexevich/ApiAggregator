@@ -13,7 +13,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import ru.dedalexeich.fixtures.MarineResponses;
 import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.polling.PollingScheduler;
 import ru.dedalexeich.polling.PollingState;
@@ -85,7 +84,9 @@ class PollingWebTest {
     @ParameterizedTest
     @CsvSource({"0,0,2", "10,10,1", "0.001,1,1", "1.01,2,1", "2.0,2,1"})
     void schedulesIdenticalRequestsUsingSessionDelay(String requested, int delay, int expectedTasks) throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         String body = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},
                  {"hourly":"wave_height","longitude":"2","latitude":"1"}]},"t":%s}
@@ -103,28 +104,36 @@ class PollingWebTest {
 
     @Test
     void startsSixConfiguredTasksByDefault() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         mvc.perform(post("/polling/start")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tasks.length()").value(6)).andExpect(jsonPath("$.n").value(2));
     }
 
     @Test
     void rejectsSecondStartDuringPolling() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         mvc.perform(post("/polling/start")).andExpect(status().isOk());
         mvc.perform(post("/polling/start")).andExpect(status().isConflict());
     }
 
     @Test
     void stopReturnsStoppedState() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         mvc.perform(post("/polling/start")).andExpect(status().isOk());
         mvc.perform(post("/polling/stop")).andExpect(jsonPath("$.state").value("STOPPED"));
     }
 
     @Test
     void startsAgainWithTheSameExecutorAfterStop() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MarineResponses.FORECAST);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                """);
         String request = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"}]}}
                 """;
@@ -151,7 +160,9 @@ class PollingWebTest {
             if (!release.await(8, SECONDS)) {
                 throw new AssertionError("worker was not released");
             }
-            return MarineResponses.FORECAST;
+            return """
+                    {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                    """;
         });
         String body = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},{"latitude":"2","longitude":"2","hourly":"wave_height"},{"latitude":"3","longitude":"2","hourly":"wave_height"}]},
@@ -192,7 +203,9 @@ class PollingWebTest {
                 throw new HttpTimeoutException("simulated timeout");
             }
             gap.compareAndSet(0, System.nanoTime() - finished.get());
-            return MarineResponses.FORECAST;
+            return """
+                    {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
+                    """;
         });
         try {
             mvc.perform(post("/polling/start").contentType("application/json").content("""

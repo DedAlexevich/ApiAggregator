@@ -61,8 +61,8 @@ class CoreTest {
     @Test
     void mapsMarineForecast() throws Exception {
         when(http.get(any(), anyMap())).thenReturn("""
-            {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
-            """);
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
+                """);
         DataRecord marine = new OpenMeteoMarineSource(http, mapper).fetch(Map.of("hourly", "wave_height"));
         assertEquals(2, marine.items().size());
         assertEquals("2", marine.items().getLast().attributes().get("waveHeight"));
