@@ -4,8 +4,6 @@ import org.springframework.stereotype.Component;
 import ru.dedalexeich.source.IDataSource;
 import ru.dedalexeich.storage.IDataStorage;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 @Component
@@ -30,14 +28,11 @@ public class PollingPlanner {
         return overrides;
     }
 
-    private static int delaySeconds(BigDecimal seconds) {
-        if (seconds.signum() < 0 || seconds.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+    private static int delaySeconds(double seconds) {
+        if (!Double.isFinite(seconds) || seconds < 0 || seconds > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("t must be between 0 and " + Integer.MAX_VALUE);
         }
-        if (seconds.signum() > 0 && seconds.compareTo(BigDecimal.ONE) < 0) {
-            return 1;
-        }
-        return seconds.setScale(0, RoundingMode.CEILING).intValueExact();
+        return (int) Math.ceil(seconds);
     }
 
     private void addTasks(List<PollingTask> tasks, String name, List<Map<String, String>> sets) {
