@@ -55,6 +55,7 @@ class PollingWebTest {
         registry.add("polling.files.json", () -> directory.resolve("data.json").toString());
         registry.add("polling.files.csv", () -> directory.resolve("data.csv").toString());
         registry.add("polling.t", () -> 1);
+        registry.add("polling.n", () -> 2);
     }
 
     @AfterEach
