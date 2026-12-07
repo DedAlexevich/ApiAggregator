@@ -11,4 +11,11 @@ public interface IDataSource {
     void validateParameters(Map<String, String> parameters);
 
     DataRecord fetch(Map<String, String> parameters) throws IOException, InterruptedException;
+
+    default DataRecord fetch(Map<String, String> parameters, Runnable onResponse)
+            throws IOException, InterruptedException {
+        DataRecord record = fetch(parameters);
+        onResponse.run();
+        return record;
+    }
 }
