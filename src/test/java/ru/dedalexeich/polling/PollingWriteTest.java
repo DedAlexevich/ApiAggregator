@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -40,12 +42,12 @@ class PollingWriteTest {
         service = new PollingService(Map.of("meteo", source), Map.of("json", storage));
         settings = new PollingSettings(1, 1, "json", WriteMode.OVERWRITE,
                 Map.of("json", file), Map.of("meteo", List.of(Map.of())));
-        when(source.fetch(task.parameters())).thenReturn(current);
+        when(source.fetch(eq(task.parameters()), any(Runnable.class))).thenReturn(current);
     }
 
     @Test
     void failedPollPreservesFileUntilFirstSuccessfulOverwrite() throws Exception {
-        when(source.fetch(task.parameters())).thenThrow(new IOException("offline")).thenReturn(current);
+        when(source.fetch(eq(task.parameters()), any(Runnable.class))).thenThrow(new IOException("offline")).thenReturn(current);
         PollingSession session = planner.plan(settings, StartRequest.DEFAULTS);
         service.poll(session, task);
         assertEquals(List.of(old), service.read(session, null));

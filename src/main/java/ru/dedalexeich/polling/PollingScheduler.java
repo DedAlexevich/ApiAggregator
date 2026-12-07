@@ -50,8 +50,8 @@ public class PollingScheduler implements AutoCloseable {
         return status();
     }
 
-    private void schedule(PollingSession owner, PollingTask task, int delaySeconds) {
-        futures.put(task, executor.schedule(() -> execute(owner, task), delaySeconds, TimeUnit.SECONDS));
+    private void schedule(PollingSession owner, PollingTask task, long delayNanos) {
+        futures.put(task, executor.schedule(() -> execute(owner, task), delayNanos, TimeUnit.NANOSECONDS));
     }
 
     private void execute(PollingSession owner, PollingTask task) {
@@ -62,10 +62,12 @@ public class PollingScheduler implements AutoCloseable {
             activePolls++;
         }
         try {
-            service.poll(owner, task);
+            long responseAt = service.poll(owner, task);
             synchronized (this) {
                 if (owner == session && state == PollingState.RUNNING && !closing) {
-                    schedule(owner, task, owner.delay);
+                    long elapsed = System.nanoTime() - responseAt;
+                    long delay = Math.max(0, TimeUnit.SECONDS.toNanos(owner.delay) - elapsed);
+                    schedule(owner, task, delay);
                 }
             }
         } finally {

@@ -38,6 +38,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class PollingWebTest {
+    private static final String MARINE_FORECAST = """
+            {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
+            """;
+
     @TempDir
     static Path directory;
     @Autowired
@@ -53,8 +57,8 @@ class PollingWebTest {
     static void config(DynamicPropertyRegistry registry) {
         registry.add("polling.files.json", () -> directory.resolve("data.json").toString());
         registry.add("polling.files.csv", () -> directory.resolve("data.csv").toString());
-        registry.add("polling.t", () -> 1);
         registry.add("polling.n", () -> 2);
+        registry.add("polling.t", () -> 1);
     }
 
     @AfterEach
@@ -63,20 +67,9 @@ class PollingWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"format\":\"xml\"}", "{\"mode\":\"bad\"}", "{\"sources\":[]}",
-            "{\"sources\":[\"bad\"]}", "{\"sources\":[\"meteo\",\"meteo\"]}",
-            "{\"t\":-1}", "{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}",
-            "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}", "{\"unknown\":1}",
-            "{\"t\":-0.5}",
-            "{\"t\":2147483647.01}",
-            "{\"parameters\":{\"meteo\":[{\"latitude\":\"abc\",\"longitude\":\"1\",\"hourly\":\"wave_height\"}]}}",
-            "{\"parameters\":{\"meteo\":[{\"latitude\":\"1\",\"longitude\":\"181\",\"hourly\":\"wave_height\"}]}}",
-            "{\"parameters\":{\"meteo\":[{}]}}",
-            "{\"parameters\":{\"auto\":[{\"limit\":\"-1\"}]}}",
-            "{\"parameters\":{\"exchange\":[{\"symbols\":\"USD,\"}]}}"})
+    @ValueSource(strings = {"{\"format\":\"xml\"}", "{\"mode\":\"bad\"}", "{\"sources\":[]}", "{\"sources\":[\"bad\"]}", "{\"sources\":[\"meteo\",\"meteo\"]}", "{\"t\":-1}", "{\"sources\":[\"meteo\"],\"parameters\":{\"auto\":[{}]}}", "{\"parameters\":{\"exchange\":[{\"access_key\":\"x\"}]}}", "{\"unknown\":1}", "{\"t\":-0.5}", "{\"t\":2147483647.01}", "{\"parameters\":{\"meteo\":[{\"latitude\":\"abc\",\"longitude\":\"1\",\"hourly\":\"wave_height\"}]}}", "{\"parameters\":{\"meteo\":[{\"latitude\":\"1\",\"longitude\":\"181\",\"hourly\":\"wave_height\"}]}}", "{\"parameters\":{\"meteo\":[{}]}}", "{\"parameters\":{\"auto\":[{\"limit\":\"-1\"}]}}", "{\"parameters\":{\"exchange\":[{\"symbols\":\"USD,\"}]}}"})
     void rejectsInvalidStartRequest(String invalid) throws Exception {
-        mvc.perform(post("/polling/start").contentType("application/json").content(invalid))
-                .andExpect(status().isBadRequest());
+        mvc.perform(post("/polling/start").contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
         verifyNoInteractions(http);
         assertEquals(PollingState.STOPPED, scheduler.status().state());
     }
@@ -84,17 +77,12 @@ class PollingWebTest {
     @ParameterizedTest
     @CsvSource({"0,0,2", "10,10,1", "0.001,1,1", "1.01,2,1", "2.0,2,1"})
     void schedulesIdenticalRequestsUsingSessionDelay(String requested, int delay, int expectedTasks) throws Exception {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
+        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
         String body = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},
                  {"hourly":"wave_height","longitude":"2","latitude":"1"}]},"t":%s}
                 """.formatted(requested);
-        mvc.perform(post("/polling/start").contentType("application/json").content(body))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.t").value(delay))
-                .andExpect(jsonPath("$.tasks.length()").value(expectedTasks));
+        mvc.perform(post("/polling/start").contentType("application/json").content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.t").value(delay)).andExpect(jsonPath("$.tasks.length()").value(expectedTasks));
     }
 
     @Test
@@ -104,48 +92,37 @@ class PollingWebTest {
 
     @Test
     void startsSixConfiguredTasksByDefault() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
-        mvc.perform(post("/polling/start")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.tasks.length()").value(6)).andExpect(jsonPath("$.n").value(2));
+        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
+        mvc.perform(post("/polling/start")).andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(6)).andExpect(jsonPath("$.n").value(2));
     }
 
     @Test
     void rejectsSecondStartDuringPolling() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
+        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
         mvc.perform(post("/polling/start")).andExpect(status().isOk());
         mvc.perform(post("/polling/start")).andExpect(status().isConflict());
     }
 
     @Test
     void stopReturnsStoppedState() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
+        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
         mvc.perform(post("/polling/start")).andExpect(status().isOk());
         mvc.perform(post("/polling/stop")).andExpect(jsonPath("$.state").value("STOPPED"));
     }
 
     @Test
     void startsAgainWithTheSameExecutorAfterStop() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn("""
-                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                """);
+        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
         String request = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"}]}}
                 """;
-        mvc.perform(post("/polling/start").contentType("application/json").content(request))
-                .andExpect(status().isOk());
+        mvc.perform(post("/polling/start").contentType("application/json").content(request)).andExpect(status().isOk());
         await().untilAsserted(() -> verify(http, atLeastOnce()).get(any(), anyMap()));
         mvc.perform(post("/polling/stop")).andExpect(jsonPath("$.state").value("STOPPED"));
         assertFalse(executor.isShutdown());
 
         clearInvocations(http);
-        mvc.perform(post("/polling/start").contentType("application/json").content(request))
-                .andExpect(status().isOk());
+        mvc.perform(post("/polling/start").contentType("application/json").content(request)).andExpect(status().isOk());
         await().untilAsserted(() -> verify(http, atLeastOnce()).get(any(), anyMap()));
     }
 
@@ -160,17 +137,14 @@ class PollingWebTest {
             if (!release.await(8, SECONDS)) {
                 throw new AssertionError("worker was not released");
             }
-            return """
-                    {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                    """;
+            return MARINE_FORECAST;
         });
         String body = """
                 {"sources":["meteo"],"parameters":{"meteo":[{"latitude":"1","longitude":"2","hourly":"wave_height"},{"latitude":"2","longitude":"2","hourly":"wave_height"},{"latitude":"3","longitude":"2","hourly":"wave_height"}]},
                  "format":"csv","mode":"overwrite"}
                 """;
         try {
-            mvc.perform(post("/polling/start").contentType("application/json").content(body))
-                    .andExpect(jsonPath("$.tasks.length()").value(3));
+            mvc.perform(post("/polling/start").contentType("application/json").content(body)).andExpect(jsonPath("$.tasks.length()").value(3));
             assertTrue(entered.await(5, SECONDS));
             CompletableFuture<Void> stopping = CompletableFuture.runAsync(scheduler::stop);
             await().atMost(Duration.ofSeconds(4)).until(() -> scheduler.status().state() == PollingState.STOPPING);
@@ -203,9 +177,7 @@ class PollingWebTest {
                 throw new HttpTimeoutException("simulated timeout");
             }
             gap.compareAndSet(0, System.nanoTime() - finished.get());
-            return """
-                    {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[]}}
-                    """;
+            return MARINE_FORECAST;
         });
         try {
             mvc.perform(post("/polling/start").contentType("application/json").content("""
