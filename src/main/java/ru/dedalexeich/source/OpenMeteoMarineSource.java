@@ -68,8 +68,7 @@ public class OpenMeteoMarineSource implements IDataSource {
     }
 
     @Override
-    public DataRecord fetch(Map<String, String> parameters, Runnable onResponse)
-            throws IOException, InterruptedException {
+    public DataRecord fetch(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
         JsonNode root = requestData(parameters, onResponse);
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
@@ -77,8 +76,7 @@ public class OpenMeteoMarineSource implements IDataSource {
         return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
-    private JsonNode requestData(Map<String, String> parameters, Runnable onResponse)
-            throws IOException, InterruptedException {
+    private JsonNode requestData(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
         URI uri = QueryUriBuilder.build(URL, parameters);
         String json = httpClient.get(uri, Map.of());
 
