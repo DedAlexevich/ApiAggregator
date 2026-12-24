@@ -39,7 +39,7 @@ public class PollingService {
         } catch (HttpTimeoutException e) {
             result = "TIMEOUT";
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-            result = e.getClass().getSimpleName();
+            result = e.getClass().getSimpleName() + " " + e.getMessage();
         } finally {
             log.info("[END] api={} parameters={} result={}", task.source(), task.parameters(), result);
         }
