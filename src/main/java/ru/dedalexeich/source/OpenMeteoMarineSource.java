@@ -9,7 +9,6 @@ import ru.dedalexeich.net.IHttpGetter;
 import ru.dedalexeich.net.QueryUriBuilder;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
 import java.util.*;
@@ -34,8 +33,13 @@ public class OpenMeteoMarineSource implements IDataSource {
         if (value == null) {
             throw new IllegalArgumentException("Missing " + name);
         }
-        BigDecimal coordinate = new BigDecimal(value);
-        if (coordinate.abs().compareTo(BigDecimal.valueOf(maximum)) > 0) {
+        double coordinate;
+        try {
+            coordinate = Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " must be a number", e);
+        }
+        if (!Double.isFinite(coordinate) || Math.abs(coordinate) > maximum) {
             throw new IllegalArgumentException(name + " is outside the allowed range");
         }
     }
@@ -63,24 +67,17 @@ public class OpenMeteoMarineSource implements IDataSource {
 
     @Override
     public DataRecord fetch(Map<String, String> parameters) throws IOException, InterruptedException {
-        return fetch(parameters, () -> {
-        });
-    }
-
-    @Override
-    public DataRecord fetch(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
-        JsonNode root = requestData(parameters, onResponse);
+        JsonNode root = requestData(parameters);
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
         return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
-    private JsonNode requestData(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
+    private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
         URI uri = QueryUriBuilder.build(URL, parameters);
         String json = httpClient.get(uri, Map.of());
 
-        onResponse.run();
         return objectMapper.readTree(json);
     }
 

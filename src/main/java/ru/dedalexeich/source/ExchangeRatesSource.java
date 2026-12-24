@@ -48,20 +48,14 @@ public class ExchangeRatesSource implements IDataSource {
 
     @Override
     public DataRecord fetch(Map<String, String> parameters) throws IOException, InterruptedException {
-        return fetch(parameters, () -> {
-        });
-    }
-
-    @Override
-    public DataRecord fetch(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
-        JsonNode root = requestData(parameters, onResponse);
+        JsonNode root = requestData(parameters);
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
         return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
-    private JsonNode requestData(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
+    private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
         if (parameters.containsKey("access_key")) {
             throw new IllegalArgumentException("Configure the API key through the environment or .env");
         }
@@ -72,7 +66,6 @@ public class ExchangeRatesSource implements IDataSource {
         URI uri = QueryUriBuilder.build(URL, query);
         String json = httpClient.get(uri, Map.of());
 
-        onResponse.run();
         return objectMapper.readTree(json);
     }
 

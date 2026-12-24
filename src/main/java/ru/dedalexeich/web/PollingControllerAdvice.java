@@ -12,7 +12,7 @@ public class PollingControllerAdvice {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Map<String, String> invalid(IllegalArgumentException e) {
-        return Map.of("error", e.getMessage());
+        return Map.of("error", e.getMessage() == null ? "Invalid request parameters" : e.getMessage());
     }
 
     @ExceptionHandler(IllegalStateException.class)
