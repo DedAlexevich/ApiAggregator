@@ -1,14 +1,19 @@
 package ru.dedalexeich.web;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.io.IOException;
 import java.util.Map;
 
 @RestControllerAdvice(assignableTypes = PollingController.class)
 public class PollingControllerAdvice {
+    private static final Logger log = LoggerFactory.getLogger(PollingControllerAdvice.class);
+
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Map<String, String> invalid(IllegalArgumentException e) {
@@ -20,4 +25,12 @@ public class PollingControllerAdvice {
     Map<String, String> conflict(IllegalStateException e) {
         return Map.of("error", e.getMessage());
     }
+
+    @ExceptionHandler(IOException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    Map<String, String> storageError(IOException e) {
+        log.error("Failed to read stored data", e);
+        return Map.of("error", "Failed to read stored data");
+    }
+
 }
