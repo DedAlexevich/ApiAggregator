@@ -27,9 +27,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CoreTest {
-    private static final String MARINE_FORECAST = """
-            {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
-            """;
 
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final ApiKeys keys = mock(ApiKeys.class);
@@ -64,13 +61,12 @@ class CoreTest {
 
     @Test
     void mapsMarineForecast() throws Exception {
-        when(http.get(any(), anyMap())).thenReturn(MARINE_FORECAST);
-        Runnable onResponse = mock(Runnable.class);
+        when(http.get(any(), anyMap())).thenReturn("""
+                {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
+                """);
+
         DataRecord marine = new OpenMeteoMarineSource(http, mapper)
-                .fetch(Map.of("hourly", "wave_height"), onResponse);
-        org.mockito.InOrder order = inOrder(http, onResponse);
-        order.verify(http).get(any(), anyMap());
-        order.verify(onResponse).run();
+                .fetch(Map.of("hourly", "wave_height"));
         assertEquals(2, marine.items().size());
         assertEquals("2", marine.items().getLast().attributes().get("waveHeight"));
     }

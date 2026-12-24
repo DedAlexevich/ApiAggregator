@@ -47,25 +47,18 @@ public class AutoDevSource implements IDataSource {
 
     @Override
     public DataRecord fetch(Map<String, String> parameters) throws IOException, InterruptedException {
-        return fetch(parameters, () -> {
-        });
-    }
-
-    @Override
-    public DataRecord fetch(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
-        JsonNode root = requestData(parameters, onResponse);
+        JsonNode root = requestData(parameters);
         validateResponse(root);
         List<DataItem> items = getUsefulDataItems(root);
 
         return new DataRecord(getName(), Instant.now(), parameters, items);
     }
 
-    private JsonNode requestData(Map<String, String> parameters, Runnable onResponse) throws IOException, InterruptedException {
+    private JsonNode requestData(Map<String, String> parameters) throws IOException, InterruptedException {
         URI uri = QueryUriBuilder.build(URL, parameters);
         Map<String, String> headers = Map.of("Authorization", "Bearer " + apiKeys.get("AUTO_DEV_API_KEY"));
         String json = httpClient.get(uri, headers);
 
-        onResponse.run();
         return objectMapper.readTree(json);
     }
 

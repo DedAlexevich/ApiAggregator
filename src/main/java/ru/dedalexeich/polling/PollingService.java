@@ -12,7 +12,6 @@ import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 
 public class PollingService {
     private static final Logger log = LoggerFactory.getLogger(PollingService.class);
@@ -24,12 +23,11 @@ public class PollingService {
         this.storages = Map.copyOf(storages);
     }
 
-    public long poll(PollingSession session, PollingTask task) {
-        AtomicReference<Long> responseAt = new AtomicReference<>();
+    public void poll(PollingSession session, PollingTask task) {
         String result = "ERROR";
         log.info("[START] api={} parameters={}", task.source(), task.parameters());
         try {
-            DataRecord record = sources.get(task.source()).fetch(task.parameters(), () -> responseAt.set(System.nanoTime()));
+            DataRecord record = sources.get(task.source()).fetch(task.parameters());
             synchronized (this) {
                 storages.get(session.format).write(session.path, List.of(record), session.nextWrite);
                 session.nextWrite = WriteMode.APPEND;
@@ -43,10 +41,8 @@ public class PollingService {
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             result = e.getClass().getSimpleName();
         } finally {
-            responseAt.compareAndSet(null, System.nanoTime());
             log.info("[END] api={} parameters={} result={}", task.source(), task.parameters(), result);
         }
-        return responseAt.get();
     }
 
     public synchronized List<DataRecord> read(PollingSession session, String source) throws IOException {

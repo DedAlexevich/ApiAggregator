@@ -5,6 +5,7 @@ spring:
       fail-on-numbers-for-enums: true
     mapper:
       accept-case-insensitive-enums: true
+      allow-coercion-of-scalars: false
 polling:
   n: 10
   t: 10
