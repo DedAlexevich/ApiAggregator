@@ -60,7 +60,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsMarineForecast() throws Exception {
+    void mapsMarineForecast() throws IOException, InterruptedException {
         when(http.get(any(), anyMap())).thenReturn("""
                 {"latitude":43,"longitude":5,"hourly":{"time":["10:00"],"wave_height":[2]}}
                 """);
@@ -72,7 +72,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsCarAndSendsBearerHeader() throws Exception {
+    void mapsCarAndSendsBearerHeader() throws IOException, InterruptedException {
         when(keys.get("AUTO_DEV_API_KEY")).thenReturn("test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"data":[{"vehicle":{"vin":"vin123","make":"Toyota"},"retailListing":{"price":100}}]}
@@ -85,7 +85,7 @@ class CoreTest {
     }
 
     @Test
-    void mapsExchangeRateWithoutSavingKey() throws Exception {
+    void mapsExchangeRateWithoutSavingKey() throws IOException, InterruptedException {
         when(keys.get("EXCHANGE_RATES_API_KEY")).thenReturn("rates-test");
         when(http.get(any(), anyMap())).thenReturn("""
                 {"success":true,"base":"EUR","date":"2026-01-15","rates":{"USD":1.1}}
